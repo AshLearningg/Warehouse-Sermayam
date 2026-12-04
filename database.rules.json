@@ -1,0 +1,9 @@
+{
+  "rules": {
+    ".read": true,
+    ".write": true,
+    "wms_sermayam_v6_5": {
+      ".indexOn": ["sample"]
+    }
+  }
+}
