@@ -143,7 +143,7 @@ function fbStartSync(){
   },function(){});
   _fbRef.on('value',function(snap){
     var val=snap.val();
-    if(!val||typeof val==='object'){fbSaveNow();return;}
+    if(!val||typeof val!=='object'){fbSaveNow();return;}
     applyRemoteSnapshot(val);
   });
 }
@@ -562,7 +562,7 @@ function vDoc(){var d=ui.doc,body='';
     body=dos.map(function(doNo,idx){return buildGrrnSheet(doNo,idx<dos.length-1);}).join('');
     return back+'<div id="pdf-area">'+body+'</div>';
   }
-  var b=S.bppbs.find(function(x){return x.id===d.id;});
+  var b=S.bppbs.find(function(x){return x.id===d.id;})||{lines:[]};
   var tb='<table><thead><tr><th>No</th><th>Material Code</th><th>Deskripsi</th><th>Satuan</th><th>Lokasi</th><th>Qty</th><th>Keterangan</th></tr></thead><tbody>'+b.lines.map(function(l,i){var m=matOf(l.code)||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(l.code)+'</td><td>'+esc(nameFor(l.code))+'</td><td>'+esc(unitOf(l.code))+'</td><td>'+esc([m.store,m.bin].filter(T).join(' / '))+'</td><td align="right"><b>'+fmt(l.qty)+'</b></td><td>'+esc(l.note)+'</td></tr>';}).join('')+'</tbody></table>';
   var ref=b.refs&&b.refs.mt?'MT: '+b.refs.mt:'';
   body='<div class="sheet">'+sheetHead('Surat Jalan Keluar (SJK)')+meta([['No. SJK',(b.sjk&&b.sjk.no)||b.sjkNo||b.no],['Tanggal',fdate((b.sjk&&b.sjk.date)||b.date)],['Pemohon',b.by||'-'],['Tujuan',b.dest||b.dept||'-'],['Kendaraan',b.vehicle||'-'],['Pengemudi',b.driver||'-']])+tb+(ref?'<p>'+esc(ref)+'</p>':'')+sign(['Mengetahui (SPV Warehouse)','Dibuat (Gudang)','Pengemudi','Penerima'])+'</div>';
@@ -574,8 +574,7 @@ function daysSince(s){if(!s)return 0;var a=new Date(s+'T00:00:00'),b=new Date(to
 function groupBy(arr,fn){var g={},order=[];arr.forEach(function(x){var k=fn(x);if(!(k in g)){g[k]=[];order.push(k);}g[k].push(x);});return order.map(function(k){return {k:k,items:g[k]};});}
 function buildInfo(d,rows,doNo){var L=['*INFO BARANG DATANG*','Divisi: '+(d||'-'),'No. DO: '+doNo,'Tgl datang: '+fdate(rows[0].date),'','Barang yang datang:'];
   rows.forEach(function(r,i){L.push((i+1)+'. '+(r.name||nameFor(r.code)||r.code)+' ('+r.code+') - '+fmt(r.qty)+' '+unitOf(r.code)+(T(r.po)?' | PO '+T(r.po):'')+(T(r.gr)?' | GR '+T(r.gr):'')+' | siap diambil');});
-  L.push('','Barang sudah tiba di gudang. Mohon untuk segera diambil dengan SJK. Terima kasih.','_'+APP+'_');return L.join('
-');}
+  L.push('','Barang sudah tiba di gudang. Mohon untuk segera diambil dengan SJK. Terima kasih.','_'+APP+'_');return L.join('\n');}
 function buildDateList(dateStr,rows){
   var byDo=groupBy(rows,function(r){return T(r.do)||'-';});
   var L=['*LIST PENERIMAAN BARANG*','Tgl penerimaan: '+fdate(dateStr),'Total item: '+rows.length+' baris ('+byDo.length+' DO)',''];
@@ -588,12 +587,10 @@ function buildDateList(dateStr,rows){
     L.push('');
   });
   L.push('Mohon dikoordinasikan pengambilan barang dengan SJK. Terima kasih.','_'+APP+'_');
-  return L.join('
-').trim();}
+  return L.join('\n').trim();}
 function buildRemind(d,items){var L=['*REMINDER PENGAMBILAN BARANG*','Divisi: '+(d||'-'),'','Barang berikut sudah datang dan belum diambil:'];
   items.forEach(function(x,i){var r=x.r;L.push((i+1)+'. '+(r.name||nameFor(r.code)||r.code)+' ('+r.code+') - sisa '+fmt(x.rem)+' '+unitOf(r.code)+' | DO '+(T(r.do)||'-')+(T(r.gr)?' | GR '+T(r.gr):'')+' | tiba '+fdate(r.date)+' ('+daysSince(r.date)+' hari)');});
-  L.push('','Mohon segera diambil ke gudang dengan SJK. Terima kasih.','_'+APP+'_');return L.join('
-');}
+  L.push('','Mohon segera diambil ke gudang dengan SJK. Terima kasih.','_'+APP+'_');return L.join('\n');}
 function pendingRows(min){var out=[];S.rows.forEach(function(r){if(!typeOf(r.code)||(isStock(r.code)&&!T(r.gr))||r.taken==='YA')return;var rem=(+r.qty||0)-(+r.outQty||0);if(rem<=0||daysSince(r.date)<min)return;out.push({r:r,rem:rem});});return out;}
 function waGroups(){var w=ui.wa;
   if(w.kind==='info'){var rows=S.rows.filter(function(r){return T(r.do)===T(w.do);});if(!rows.length)return [];return groupBy(rows,function(r){return T(r.div);}).map(function(g){return {d:g.k,text:buildInfo(g.k,g.items,w.do)};});}
@@ -606,8 +603,7 @@ function vWa(){var w=ui.wa,gs=waGroups();
   (gs.length?gs.map(function(g,i){var rc=recips(g.d);
     var showNoDivWarn=(w.kind!=='date')&&!rc.length;
     return '<div class="panel"><div class="bar"><b>'+(g.label?esc(g.label):(g.d?esc(g.d):'Tanpa divisi'))+'</b></div>'+(showNoDivWarn?'<div class="msg err">Divisi ini belum ada di Database Divisi. Tambahkan user dan nomor WA di tab Database Divisi, atau pilih group/kontak sendiri di WhatsApp.</div>':'')+
-    '<textarea id="wt-'+i+'" data-wt="'+i+'" rows="'+Math.min(18,g.text.split('
-').length+1)+'" style="font-family:var(--mono);font-size:12.5px">'+esc(g.text)+'</textarea>'+
+    '<textarea id="wt-'+i+'" data-wt="'+i+'" rows="'+Math.min(18,g.text.split('\n').length+1)+'" style="font-family:var(--mono);font-size:12.5px">'+esc(g.text)+'</textarea>'+
     '<div class="bar" style="margin-top:8px"><div class="l">'+rc.map(function(x){var n=waNum(x.wa);return n?'<a class="btn sm" target="_blank" rel="noopener" data-wa="'+i+'" data-n="'+n+'" href="#">Kirim WA ke '+esc(x.name||x.div)+' (+'+n+')</a>':'<span class="pill bad">'+esc(x.name||x.div)+': nomor WA belum diisi</span>';}).join(' ')+
     '<a class="btn sm'+(w.kind==='date'?'':' sec')+'" target="_blank" rel="noopener" data-wa="'+i+'" data-n="" href="#">'+(w.kind==='date'?'Buka WhatsApp (Pilih Group WA)':'Pilih kontak di WhatsApp')+'</a><button class="btn sm sec" data-act="copywa" data-i="'+i+'">Salin pesan</button></div></div></div>';}).join(''):'<div class="panel empty">Tidak ada data untuk dikirim.</div>');}
 function paintWaLinks(){document.querySelectorAll('a[data-wa]').forEach(function(a){var ta=document.getElementById('wt-'+a.dataset.wa);a.href='https://wa.me/'+a.dataset.n+'?text='+encodeURIComponent(ta?ta.value:'');});}
@@ -623,6 +619,7 @@ function vFollow(){var min=+ui.fu||0,items=pendingRows(min),gs=groupBy(items,fun
 var NAV=[['datang','Kedatangan'],['po','PR & PO'],['stok','Stock Material'],['mat','Database Material'],['ambil','Data Pengeluaran (SJK)'],['follow','Follow Up'],['div','Database Divisi']];
 function render(){
   var app=document.getElementById('app'),main;
+  if(!app)return;
   if(ui.doc)main=vDoc();
   else if(ui.wa)main=vWa();
   else if(ui.form)main=ui.form.t==='dtg'?vFormDtg():vFormBppb();
@@ -669,11 +666,9 @@ app.addEventListener('change',function(e){var t=e.target;
       if(ui.form.t==='dtg'){var nm=nameFor(rc);if(nm&&!T(l.name)){l.name=nm;var ni=document.querySelector('[data-fl="'+i+'"][data-ff="name"]');if(ni)ni.value=nm;}refreshDtgLine(i);}
       else refreshBppbLine(i);return;}
   if(t.dataset&&t.dataset.f&&t.closest('#tb'))gridInput(t);});
-app.addEventListener('paste',function(e){var t=e.target;if(!t.dataset)return;
+app.addEventListener('paste',function(e){var t=e.target;if(!t||!t.dataset)return;
   var txt=(e.clipboardData||window.clipboardData).getData('text');if(!txt)return;
-  var multi=/[	
-]/.test(txt.replace(/[
-]+$/,''));
+  var multi=/[\t\r\n]/.test(txt.replace(/[\r\n]+$/,''));
   if(t.dataset.fl!==undefined&&ui.form){if(!multi)return;e.preventDefault();formLinePaste(t,txt);return;}
   if(!t.dataset.f||!t.closest||!t.closest('#tb'))return;
   if(!multi&&t.type!=='date')return;
@@ -723,3 +718,9 @@ app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if
 S=load();
 render();
 fbStartSync();
+```[cite: 13]
+
+### Langkah Verifikasi Setelah Menyimpan
+* Simpan kode di atas ke `app.js` (dengan encoding **UTF-8**).
+* Muat ulang halaman di browser (`Ctrl+F5`) dan buka **DevTools Console (`F12`)** untuk memastikan tidak ada lagi `Uncaught SyntaxError`.
+* Uji coba fitur *tempel dari Excel* (`Ctrl+V`), *cetak GRRN/SJK*, dan *kirim/salin pesan WhatsApp*. Jika masih ada kendala pada alur tertentu, silakan beri tahu detailnya.
