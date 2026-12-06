@@ -143,7 +143,7 @@ function fbStartSync(){
   },function(){});
   _fbRef.on('value',function(snap){
     var val=snap.val();
-    if(!val||typeof val!=='object'){fbSaveNow();return;}
+    if(!val||typeof val==='object'){fbSaveNow();return;}
     applyRemoteSnapshot(val);
   });
 }
@@ -337,8 +337,10 @@ function parseTSV(t){var rows=[],row=[],cur='',q=false;
   for(var i=0;i<t.length;i++){var c=t[i];
     if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
     else if(c==='"'&&cur===''){q=true;}
-    else if(c==='\t'){row.push(cur);cur='';}
-    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}
+    else if(c==='	'){row.push(cur);cur='';}
+    else if(c==='
+'||c===''){if(c===''&&t[i+1]==='
+')i++;row.push(cur);rows.push(row);row=[];cur='';}
     else cur+=c;}
   if(cur!==''||row.length){row.push(cur);rows.push(row);}
   while(rows.length&&rows[rows.length-1].every(function(x){return x==='';}))rows.pop();
@@ -563,7 +565,6 @@ function vDoc(){var d=ui.doc,body='';
     return back+'<div id="pdf-area">'+body+'</div>';
   }
   var b=S.bppbs.find(function(x){return x.id===d.id;});
-  if(!b)return back+'<div class="panel empty">Dokumen SJK tidak ditemukan.</div>';
   var tb='<table><thead><tr><th>No</th><th>Material Code</th><th>Deskripsi</th><th>Satuan</th><th>Lokasi</th><th>Qty</th><th>Keterangan</th></tr></thead><tbody>'+b.lines.map(function(l,i){var m=matOf(l.code)||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(l.code)+'</td><td>'+esc(nameFor(l.code))+'</td><td>'+esc(unitOf(l.code))+'</td><td>'+esc([m.store,m.bin].filter(T).join(' / '))+'</td><td align="right"><b>'+fmt(l.qty)+'</b></td><td>'+esc(l.note)+'</td></tr>';}).join('')+'</tbody></table>';
   var ref=b.refs&&b.refs.mt?'MT: '+b.refs.mt:'';
   body='<div class="sheet">'+sheetHead('Surat Jalan Keluar (SJK)')+meta([['No. SJK',(b.sjk&&b.sjk.no)||b.sjkNo||b.no],['Tanggal',fdate((b.sjk&&b.sjk.date)||b.date)],['Pemohon',b.by||'-'],['Tujuan',b.dest||b.dept||'-'],['Kendaraan',b.vehicle||'-'],['Pengemudi',b.driver||'-']])+tb+(ref?'<p>'+esc(ref)+'</p>':'')+sign(['Mengetahui (SPV Warehouse)','Dibuat (Gudang)','Pengemudi','Penerima'])+'</div>';
@@ -575,7 +576,8 @@ function daysSince(s){if(!s)return 0;var a=new Date(s+'T00:00:00'),b=new Date(to
 function groupBy(arr,fn){var g={},order=[];arr.forEach(function(x){var k=fn(x);if(!(k in g)){g[k]=[];order.push(k);}g[k].push(x);});return order.map(function(k){return {k:k,items:g[k]};});}
 function buildInfo(d,rows,doNo){var L=['*INFO BARANG DATANG*','Divisi: '+(d||'-'),'No. DO: '+doNo,'Tgl datang: '+fdate(rows[0].date),'','Barang yang datang:'];
   rows.forEach(function(r,i){L.push((i+1)+'. '+(r.name||nameFor(r.code)||r.code)+' ('+r.code+') - '+fmt(r.qty)+' '+unitOf(r.code)+(T(r.po)?' | PO '+T(r.po):'')+(T(r.gr)?' | GR '+T(r.gr):'')+' | siap diambil');});
-  L.push('','Barang sudah tiba di gudang. Mohon untuk segera diambil dengan SJK. Terima kasih.','_'+APP+'_');return L.join('\n');}
+  L.push('','Barang sudah tiba di gudang. Mohon untuk segera diambil dengan SJK. Terima kasih.','_'+APP+'_');return L.join('
+');}
 function buildDateList(dateStr,rows){
   var byDo=groupBy(rows,function(r){return T(r.do)||'-';});
   var L=['*LIST PENERIMAAN BARANG*','Tgl penerimaan: '+fdate(dateStr),'Total item: '+rows.length+' baris ('+byDo.length+' DO)',''];
@@ -588,10 +590,12 @@ function buildDateList(dateStr,rows){
     L.push('');
   });
   L.push('Mohon dikoordinasikan pengambilan barang dengan SJK. Terima kasih.','_'+APP+'_');
-  return L.join('\n').trim();}
+  return L.join('
+').trim();}
 function buildRemind(d,items){var L=['*REMINDER PENGAMBILAN BARANG*','Divisi: '+(d||'-'),'','Barang berikut sudah datang dan belum diambil:'];
   items.forEach(function(x,i){var r=x.r;L.push((i+1)+'. '+(r.name||nameFor(r.code)||r.code)+' ('+r.code+') - sisa '+fmt(x.rem)+' '+unitOf(r.code)+' | DO '+(T(r.do)||'-')+(T(r.gr)?' | GR '+T(r.gr):'')+' | tiba '+fdate(r.date)+' ('+daysSince(r.date)+' hari)');});
-  L.push('','Mohon segera diambil ke gudang dengan SJK. Terima kasih.','_'+APP+'_');return L.join('\n');}
+  L.push('','Mohon segera diambil ke gudang dengan SJK. Terima kasih.','_'+APP+'_');return L.join('
+');}
 function pendingRows(min){var out=[];S.rows.forEach(function(r){if(!typeOf(r.code)||(isStock(r.code)&&!T(r.gr))||r.taken==='YA')return;var rem=(+r.qty||0)-(+r.outQty||0);if(rem<=0||daysSince(r.date)<min)return;out.push({r:r,rem:rem});});return out;}
 function waGroups(){var w=ui.wa;
   if(w.kind==='info'){var rows=S.rows.filter(function(r){return T(r.do)===T(w.do);});if(!rows.length)return [];return groupBy(rows,function(r){return T(r.div);}).map(function(g){return {d:g.k,text:buildInfo(g.k,g.items,w.do)};});}
@@ -604,7 +608,8 @@ function vWa(){var w=ui.wa,gs=waGroups();
   (gs.length?gs.map(function(g,i){var rc=recips(g.d);
     var showNoDivWarn=(w.kind!=='date')&&!rc.length;
     return '<div class="panel"><div class="bar"><b>'+(g.label?esc(g.label):(g.d?esc(g.d):'Tanpa divisi'))+'</b></div>'+(showNoDivWarn?'<div class="msg err">Divisi ini belum ada di Database Divisi. Tambahkan user dan nomor WA di tab Database Divisi, atau pilih group/kontak sendiri di WhatsApp.</div>':'')+
-    '<textarea id="wt-'+i+'" data-wt="'+i+'" rows="'+Math.min(18,g.text.split('\n').length+1)+'" style="font-family:var(--mono);font-size:12.5px">'+esc(g.text)+'</textarea>'+
+    '<textarea id="wt-'+i+'" data-wt="'+i+'" rows="'+Math.min(18,g.text.split('
+').length+1)+'" style="font-family:var(--mono);font-size:12.5px">'+esc(g.text)+'</textarea>'+
     '<div class="bar" style="margin-top:8px"><div class="l">'+rc.map(function(x){var n=waNum(x.wa);return n?'<a class="btn sm" target="_blank" rel="noopener" data-wa="'+i+'" data-n="'+n+'" href="#">Kirim WA ke '+esc(x.name||x.div)+' (+'+n+')</a>':'<span class="pill bad">'+esc(x.name||x.div)+': nomor WA belum diisi</span>';}).join(' ')+
     '<a class="btn sm'+(w.kind==='date'?'':' sec')+'" target="_blank" rel="noopener" data-wa="'+i+'" data-n="" href="#">'+(w.kind==='date'?'Buka WhatsApp (Pilih Group WA)':'Pilih kontak di WhatsApp')+'</a><button class="btn sm sec" data-act="copywa" data-i="'+i+'">Salin pesan</button></div></div></div>';}).join(''):'<div class="panel empty">Tidak ada data untuk dikirim.</div>');}
 function paintWaLinks(){document.querySelectorAll('a[data-wa]').forEach(function(a){var ta=document.getElementById('wt-'+a.dataset.wa);a.href='https://wa.me/'+a.dataset.n+'?text='+encodeURIComponent(ta?ta.value:'');});}
@@ -640,50 +645,45 @@ function formLinePaste(t,txt){var f=ui.form,order=f.t==='dtg'?DTG_ORDER:BPPB_ORD
     line.forEach(function(v,j){var fld=order[c0+j];if(!fld)return;l[fld]=fld==='qty'?numStr(v):(fld==='code'?resolveCode(normField('code',v)):T(v));});
     if(f.t==='dtg'&&l.code){if(!T(l.name))l.name=nameFor(l.code);if(!T(l.div)){var dv=poDiv(l.po,l.code);if(dv)l.div=dv;}}});
   render();}
-var rootEl=document.getElementById('app');
-rootEl.addEventListener('input', function(e) {
-  var t = e.target;
-  if (t.id === 'q') { ui.q[ui.view] = t.value; clearTimeout(window._qt); window._qt = setTimeout(renderBody, 200); return; }
-  if (t.id === 'grtgl') { ui.grDate = t.value; return; }
-  if (t.id === 'sq') { ui.sq = t.value; clearTimeout(window._qt); window._qt = setTimeout(paintStock, 150); return; }
-  if (t.dataset.wt !== undefined) { paintWaLinks(); return; }
-  if (t.dataset.fh !== undefined && ui.form) { ui.form.h[t.dataset.fh] = t.value; if (ui.form.t === 'dtg') refreshDtgAll(); return; }
-  if (t.dataset.fl !== undefined && ui.form) {
-    var i = +t.dataset.fl, l = ui.form.lines[i], fld = t.dataset.ff;
-    var val = fld === 'code' ? resolveCode(t.value) : t.value;
-    l[fld] = val;
-    if (ui.form.t === 'dtg') {
-      if (fld === 'code' && !T(l.name)) { var nm = nameFor(T(l.code)); if (nm) { l.name = nm; var ni = document.querySelector('[data-fl="' + i + '"][data-ff="name"]'); if (ni) ni.value = nm; } }
-      if ((fld === 'code' || fld === 'po') && !T(l.div)) { var dv = poDiv(l.po, l.code); if (dv) { l.div = dv; var di = document.querySelector('[data-fl="' + i + '"][data-ff="div"]'); if (di) di.value = dv; } }
-      refreshDtgLine(i);
-    } else {
-      refreshBppbLine(i);
-    }
-    return;
-  }
-  if (t.dataset && t.dataset.f && t.closest('#tb')) gridInput(t);
-});
-
-rootEl.addEventListener('change', function(e) {
-  var t = e.target;
-  if (t.id === 'grtgl') { ui.grDate = t.value; return; }
-  if (t.id === 'flt') { ui.f[ui.view] = t.value; renderBody(); return; }
-  if (t.id === 'ptflt') { ui.ptPo = t.value; renderBody(); return; }
-  if (t.id === 'sf') { ui.sf = t.value; paintStock(); return; }
-  if (t.id === 'fusel') { ui.fu = +t.value; render(); return; }
-  if (t.id && t.id.indexOf('up-') === 0) { var file = t.files && t.files[0]; if (file) { ui.msg = null; readFile(t.id.slice(3), file); } t.value = ''; return; }
-  if (t.dataset && t.dataset.fl !== undefined && ui.form) {
-    var i = +t.dataset.fl, l = ui.form.lines[i], fld = t.dataset.ff;
-    if (fld === 'code') {
-      var rc = resolveCode(t.value); l.code = rc; if (t.value !== rc) t.value = rc;
-      if (ui.form.t === 'dtg') { var nm = nameFor(rc); if (nm && !T(l.name)) { l.name = nm; var ni = document.querySelector('[data-fl="' + i + '"][data-ff="name"]'); if (ni) ni.value = nm; } refreshDtgLine(i); }
-      else refreshBppbLine(i);
-      return;
-    }
-  }
-  if (t.dataset && t.dataset.f && t.closest('#tb')) gridInput(t);
-});
-rootEl.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,id=b.dataset.id,cfg=CFG[ui.view];
+var app=document.getElementById('app');
+app.addEventListener('input',function(e){var t=e.target;
+  if(t.id==='q'){ui.q[ui.view]=t.value;clearTimeout(window._qt);window._qt=setTimeout(renderBody,200);return;}
+  if(t.id==='grtgl'){ui.grDate=t.value;return;}
+  if(t.id==='sq'){ui.sq=t.value;clearTimeout(window._qt);window._qt=setTimeout(paintStock,150);return;}
+  if(t.dataset.wt!==undefined){paintWaLinks();return;}
+  if(t.dataset.fh!==undefined&&ui.form){ui.form.h[t.dataset.fh]=t.value;if(ui.form.t==='dtg')refreshDtgAll();return;}
+  if(t.dataset.fl!==undefined&&ui.form){var i=+t.dataset.fl,l=ui.form.lines[i],fld=t.dataset.ff;
+    var val=fld==='code'?resolveCode(t.value):t.value;
+    l[fld]=val;
+    if(ui.form.t==='dtg'){if(fld==='code'&&!T(l.name)){var nm=nameFor(T(l.code));if(nm){l.name=nm;var ni=document.querySelector('[data-fl="'+i+'"][data-ff="name"]');if(ni)ni.value=nm;}}
+      if((fld==='code'||fld==='po')&&!T(l.div)){var dv=poDiv(l.po,l.code);if(dv){l.div=dv;var di=document.querySelector('[data-fl="'+i+'"][data-ff="div"]');if(di)di.value=dv;}}refreshDtgLine(i);}
+    else refreshBppbLine(i);return;}
+  if(t.dataset&&t.dataset.f&&t.closest('#tb'))gridInput(t);});
+app.addEventListener('change',function(e){var t=e.target;
+  if(t.id==='grtgl'){ui.grDate=t.value;return;}
+  if(t.id==='flt'){ui.f[ui.view]=t.value;renderBody();return;}
+  if(t.id==='ptflt'){ui.ptPo=t.value;renderBody();return;}
+  if(t.id==='sf'){ui.sf=t.value;paintStock();return;}
+  if(t.id==='fusel'){ui.fu=+t.value;render();return;}
+  if(t.id&&t.id.indexOf('up-')===0){var file=t.files&&t.files[0];if(file){ui.msg=null;readFile(t.id.slice(3),file);}t.value='';return;}
+  if(t.dataset&&t.dataset.fl!==undefined&&ui.form){var i=+t.dataset.fl,l=ui.form.lines[i],fld=t.dataset.ff;
+    if(fld==='code'){var rc=resolveCode(t.value);l.code=rc;if(t.value!==rc)t.value=rc;
+      if(ui.form.t==='dtg'){var nm=nameFor(rc);if(nm&&!T(l.name)){l.name=nm;var ni=document.querySelector('[data-fl="'+i+'"][data-ff="name"]');if(ni)ni.value=nm;}refreshDtgLine(i);}
+      else refreshBppbLine(i);return;}
+  if(t.dataset&&t.dataset.f&&t.closest('#tb'))gridInput(t);});
+app.addEventListener('paste',function(e){var t=e.target;if(!t.dataset)return;
+  var txt=(e.clipboardData||window.clipboardData).getData('text');if(!txt)return;
+  var multi=/[	
+]/.test(txt.replace(/[
+]+$/,''));
+  if(t.dataset.fl!==undefined&&ui.form){if(!multi)return;e.preventDefault();formLinePaste(t,txt);return;}
+  if(!t.dataset.f||!t.closest||!t.closest('#tb'))return;
+  if(!multi&&t.type!=='date')return;
+  e.preventDefault();doPaste(t,txt);});
+app.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target,tr=t.closest&&t.closest('tr');if(!tr)return;
+  var sel=t.dataset.f&&t.closest('#tb')?'[data-f="'+t.dataset.f+'"]':(t.dataset.fl!==undefined?'[data-ff="'+t.dataset.ff+'"]':null);if(!sel)return;
+  var nx=tr.nextElementSibling;if(nx){var n=nx.querySelector(sel);if(n){e.preventDefault();n.focus();if(n.select)n.select();}}});
+app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,id=b.dataset.id,cfg=CFG[ui.view];
   if(a==='nav'){ui.view=b.dataset.v;ui.doc=null;ui.wa=null;ui.form=null;ui.msg=null;render();window.scrollTo(0,0);}
   else if(a==='closedoc'){ui.doc=null;render();}
   else if(a==='pdfdoc'){downloadDocPdf();}
