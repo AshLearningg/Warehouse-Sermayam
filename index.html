@@ -1,110 +1,570 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warehouse Management System Sermayam</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-/* Layout: lima tab. Tabel ketik lebar penuh untuk Kedatangan, PR & PO, Database Material; form bertingkat (header DO/BPPB + daftar baris) untuk input; dokumen cetak berupa lembar putih. */
-:root{
-  --bg:#f3f5f3; --surface:#ffffff; --fg:#1a2420; --muted:#5b6861; --line:#d8ded9;
-  --accent:#0e6b5a; --accent-fg:#ffffff; --accent-soft:#dff0ea;
-  --warn:#9a5200; --warn-soft:#fcefd9; --bad:#b3261e; --bad-soft:#fbe6e4; --head:#eaf0ec;
-  --t1:#0e6b5a; --t1s:#dff0ea; --t2:#3b4fa8; --t2s:#e4e8fa; --t3:#9a5200; --t3s:#fcefd9;
-  --font:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#121a17; --surface:#1a2420; --fg:#e8eeea; --muted:#9aa8a0; --line:#2e3b35; --head:#22302a;
-  --accent:#4cc2a6; --accent-fg:#0a1a15; --accent-soft:#1d3a32;
-  --warn:#f0b35c; --warn-soft:#3a2c14; --bad:#f2918a; --bad-soft:#3d1f1c;
-  --t1:#4cc2a6; --t1s:#1d3a32; --t2:#9fb0f5; --t2s:#252d52; --t3:#f0b35c; --t3s:#3a2c14; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#121a17; --surface:#1a2420; --fg:#e8eeea; --muted:#9aa8a0; --line:#2e3b35; --head:#22302a;
-  --accent:#4cc2a6; --accent-fg:#0a1a15; --accent-soft:#1d3a32;
-  --warn:#f0b35c; --warn-soft:#3a2c14; --bad:#f2918a; --bad-soft:#3d1f1c;
-  --t1:#4cc2a6; --t1s:#1d3a32; --t2:#9fb0f5; --t2s:#252d52; --t3:#f0b35c; --t3s:#3a2c14; color-scheme:dark}
-*{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.5;
-  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1500px;margin:0 auto;padding-block:20px 48px}
-h1{font-size:1.35rem;margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
-h2{font-size:1.05rem;margin:0 0 12px;font-weight:600;text-wrap:balance}
-h3{font-size:.8rem;margin:0 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-.top small{color:var(--muted)}
-nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:18px}
-nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-weight:500;padding:9px 12px;cursor:pointer;white-space:nowrap}
-nav button.on{color:var(--accent);border-bottom-color:var(--accent)}
-button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.btn{background:var(--accent);color:var(--accent-fg);border:1px solid var(--accent);border-radius:6px;padding:7px 14px;font-weight:500;cursor:pointer;display:inline-block;line-height:1.4}
-.btn.sec{background:transparent;color:var(--fg);border-color:var(--line)}
-.btn.sm{padding:3px 9px;font-size:.85rem}
-.btn.danger{background:transparent;color:var(--bad);border-color:var(--line)}
-input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
-input:disabled{opacity:.45;cursor:not-allowed}
-label{display:block;font-size:.78rem;color:var(--muted);font-weight:500;margin-bottom:3px}
-label.btn{font-size:inherit;color:var(--fg);margin:0}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px;min-width:0}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.bar .l{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-td.n,th.n{text-align:right}
-.mono{font-family:var(--mono);font-size:.86em}
-.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:.74rem;font-weight:500;white-space:nowrap}
-.t1{background:var(--t1s);color:var(--t1)} .t2{background:var(--t2s);color:var(--t2)} .t3{background:var(--t3s);color:var(--t3)}
-.ok{background:var(--t1s);color:var(--t1)} .info{background:var(--t2s);color:var(--t2)} .bad{background:var(--bad-soft);color:var(--bad)}
-.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
-.tile b{display:block;font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums}
-.tile span{color:var(--muted);font-size:.82rem}
-.notice{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:8px 12px;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
-.msg{border-radius:6px;padding:8px 12px;margin-bottom:12px}
-.msg.ok{background:var(--t1s);color:var(--t1)} .msg.err{background:var(--bad-soft);color:var(--bad)}
-.errors{background:var(--bad-soft);color:var(--bad);border-radius:6px;padding:8px 12px 8px 28px;margin:12px 0}
-.hint{color:var(--muted);font-size:.84rem}
-.empty{color:var(--muted);padding:18px 8px;text-align:center}
-/* tabel ketik */
-.gridwrap{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:66vh}
-.gridwrap.auto{max-height:none}
-table.sheetgrid{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
-.sheetgrid thead th{position:sticky;top:0;background:var(--head);z-index:2;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
-.sheetgrid td{padding:0;border-right:1px solid var(--line);vertical-align:middle}
-.sheetgrid td.c{padding:3px 8px;white-space:nowrap;background:var(--bg)}
-.sheetgrid td.r{text-align:right}
-.sheetgrid input,.sheetgrid select{border:0;border-radius:0;background:transparent;padding:6px 8px;font-size:13px;height:32px}
-.sheetgrid input:focus,.sheetgrid select:focus{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px}
-.sheetgrid input[type=number]{text-align:right}
-.sheetgrid tr.hasbad td.c{background:var(--bad-soft)}
-.w1{width:150px}.w2{width:125px}.w3{width:230px}.w4{width:140px}.w5{width:84px}.w6{width:132px}.w7{width:200px}.w8{width:112px}.w9{width:175px}.w10{width:96px}.w11{width:190px}
-.sheetgrid td.act{padding:3px 6px;white-space:nowrap}
-/* lembar dokumen cetak */
-.sheet{background:#fff;color:#111;max-width:820px;margin:0 auto 16px;padding:28px 32px;border:1px solid #ccc;font-size:12px;line-height:1.45}
-.sheet.wide{max-width:980px;font-size:11px}
-a.btn{text-decoration:none}
-.sheet h1{font-size:16px;text-align:center;letter-spacing:.04em;text-transform:uppercase}
-.sheet .co{text-align:center;font-size:11px;margin-bottom:10px}
-.sheet table th{color:#111;border:1px solid #444;background:#eee;font-size:10.5px;padding:4px 6px}
-.sheet table td{border:1px solid #444;padding:4px 6px}
-.sheet .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 24px;margin:12px 0}
-.sheet .meta div{display:flex;gap:6px}.sheet .meta b{min-width:110px;font-weight:500}
-.sheet .sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:22px;text-align:center}
-.sheet .sign div{padding-top:70px}
-.sheet .sign span{display:block;border-top:1px solid #444;margin:0 8px;padding-top:3px}
-@media print{
-  body{background:#fff;padding:0}.wrap{padding:0;max-width:none}
-  .noprint{display:none!important}
-  .sheet{border:0;margin:0;padding:0;max-width:none}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
-</head><body><div class="wrap"><div id="app"></div></div>
-<script src="firebase-config.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="stok-awal.js"></script><script src="app.js"></script>
-</body></html>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transit & Supplies — PR/PO Tracking</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+    .table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .table-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Login Modal / Overlay -->
+  <div id="authModal" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-slate-200">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl shadow">
+          <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Transit & Supplies</h1>
+          <p class="text-xs text-slate-500">PR / PO Tracking & Stock IN/OUT</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Email</label>
+          <input id="loginEmail" type="email" required placeholder="nama@perusahaan.com"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+        </div>
+        <p id="authError" class="text-xs text-red-600 hidden"></p>
+        <button type="submit" id="loginBtn"
+          class="w-full py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+          <span>Masuk</span>
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span id="modeBadge" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">Mode: Memuat...</span>
+        <button type="button" id="demoModeBtn" class="text-blue-600 hover:underline font-medium hidden">
+          Gunakan Mode Lokal/Demo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-blue-500 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-boxes-stacked text-white"></i>
+        </div>
+        <div class="truncate">
+          <span class="font-bold tracking-tight text-base sm:text-lg">Transit & Supplies</span>
+          <span class="hidden md:inline-block ml-2 text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            PR / PO Tracking
+          </span>
+        </div>
+      </div>
+
+      <!-- Entity Switcher -->
+      <div class="flex items-center bg-slate-800 p-1 rounded-lg border border-slate-700">
+        <button data-entity="ALL" class="entity-btn px-3 py-1 rounded-md text-xs font-semibold transition bg-blue-600 text-white">
+          ALL
+        </button>
+        <button data-entity="MNM" class="entity-btn px-3 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white">
+          MNM
+        </button>
+        <button data-entity="GPA" class="entity-btn px-3 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white">
+          GPA
+        </button>
+      </div>
+
+      <!-- User & Actions -->
+      <div class="flex items-center gap-3">
+        <span id="syncStatus" class="hidden sm:inline-flex items-center gap-1.5 text-xs text-emerald-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Siap</span>
+        </span>
+        <div class="text-right hidden lg:block">
+          <div id="userEmailDisplay" class="text-xs font-medium text-slate-200">-</div>
+          <div id="userRoleDisplay" class="text-[11px] text-slate-400 uppercase">-</div>
+        </div>
+        <button id="logoutBtn" title="Keluar"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs font-medium transition border border-slate-700">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span class="hidden sm:inline ml-1">Keluar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-slate-800/95 border-t border-slate-700/80">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
+        <button data-tab="dashboard" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-blue-400 text-white whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-gauge-high"></i> Dashboard
+        </button>
+        <button data-tab="prpo" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-file-invoice"></i> PR / PO Tracking
+        </button>
+        <button data-tab="inout" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-right-left"></i> Stok IN / OUT & Kedatangan
+        </button>
+        <button data-tab="sync" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-file-excel"></i> Sinkronisasi Excel
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Item PR / PO</span>
+            <span class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <i class="fa-solid fa-clipboard-list"></i>
+            </span>
+          </div>
+          <div id="kpiTotalItems" class="text-2xl font-bold text-slate-900 mt-2">0</div>
+          <p id="kpiEntitySub" class="text-xs text-slate-500 mt-1">Semua entitas</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Dalam Transit / Belum Tiba</span>
+            <span class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i class="fa-solid fa-truck-fast"></i>
+            </span>
+          </div>
+          <div id="kpiInTransit" class="text-2xl font-bold text-amber-600 mt-2">0</div>
+          <p class="text-xs text-slate-500 mt-1">Menunggu kedatangan / penerimaan</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sudah Tiba / Diterima</span>
+            <span class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i class="fa-solid fa-circle-check"></i>
+            </span>
+          </div>
+          <div id="kpiArrived" class="text-2xl font-bold text-emerald-600 mt-2">0</div>
+          <p class="text-xs text-slate-500 mt-1">Terverifikasi masuk gudang/transit</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saldo Stok IN / OUT</span>
+            <span class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i class="fa-solid fa-scale-balanced"></i>
+            </span>
+          </div>
+          <div id="kpiStockBalance" class="text-2xl font-bold text-indigo-600 mt-2">0</div>
+          <p id="kpiStockDetail" class="text-xs text-slate-500 mt-1">IN: 0 | OUT: 0</p>
+        </div>
+      </div>
+
+      <!-- Entity Breakdown & Recent Activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-building text-blue-600"></i> Ringkasan per Entitas
+          </h2>
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">MNM</div>
+                <div id="mnmSub" class="text-xs text-slate-500">0 item • 0 transit</div>
+              </div>
+              <span id="mnmCount" class="text-lg font-bold text-blue-600">0</span>
+            </div>
+            <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">GPA</div>
+                <div id="gpaSub" class="text-xs text-slate-500">0 item • 0 transit</div>
+              </div>
+              <span id="gpaCount" class="text-lg font-bold text-emerald-600">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> Riwayat IN / OUT & Kedatangan Terbaru
+            </h2>
+            <button onclick="switchTab('inout')" class="text-xs font-semibold text-blue-600 hover:underline">
+              Lihat Semua →
+            </button>
+          </div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                  <th class="py-2.5 px-3">Tanggal</th>
+                  <th class="py-2.5 px-3">Entitas</th>
+                  <th class="py-2.5 px-3">Tipe</th>
+                  <th class="py-2.5 px-3">Kode Material</th>
+                  <th class="py-2.5 px-3">Nama Barang</th>
+                  <th class="py-2.5 px-3 text-right">Qty</th>
+                  <th class="py-2.5 px-3">No. PO / Ref</th>
+                </tr>
+              </thead>
+              <tbody id="recentMovementBody" class="divide-y divide-slate-100">
+                <tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data mutasi.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PR / PO TRACKING -->
+    <section id="tab-prpo" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Daftar PR / PO Tracking</h2>
+            <p class="text-xs text-slate-500">Cari berdasarkan kode material, nama barang, nomor PR/PO, atau vendor.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button id="addManualPrpoBtn" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> Input Manual PR/PO
+            </button>
+            <button id="exportPrpoBtn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-file-export"></i> Export CSV
+            </button>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-print"></i> Cetak
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="lg:col-span-2 relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="prpoSearch" type="text" placeholder="Cari kode material, nama barang, no. PR, no. PO, vendor..."
+              class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <select id="prpoStatusFilter" class="px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">Semua Status Kedatangan</option>
+            <option value="IN_TRANSIT">Dalam Transit / Belum Tiba</option>
+            <option value="PARTIAL">Parsial</option>
+            <option value="ARRIVED">Sudah Tiba / Diterima</option>
+          </select>
+          <select id="prpoSort" class="px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="updated_desc">Terakhir Diupdate</option>
+            <option value="po_no">No. PO (A-Z)</option>
+            <option value="material_code">Kode Material (A-Z)</option>
+            <option value="qty_desc">Qty Terbesar</option>
+          </select>
+        </div>
+
+        <!-- Table -->
+        <div class="table-scroll overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-3">Entitas</th>
+                <th class="py-3 px-3">No. PR</th>
+                <th class="py-3 px-3">No. PO</th>
+                <th class="py-3 px-3">Kode Material</th>
+                <th class="py-3 px-3">Nama Barang</th>
+                <th class="py-3 px-3 text-right">Qty PO</th>
+                <th class="py-3 px-3 text-right">Tiba</th>
+                <th class="py-3 px-3 text-right">Sisa</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3">Vendor / Catatan</th>
+                <th class="py-3 px-3 text-center no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="prpoTableBody" class="divide-y divide-slate-100 bg-white">
+              <tr><td colspan="11" class="py-8 text-center text-slate-400">Memuat data PR / PO...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STOCK IN / OUT & ARRIVALS -->
+    <section id="tab-inout" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Form Log IN / OUT / Kedatangan -->
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 h-fit">
+          <h2 class="text-base font-bold text-slate-900 mb-1">Catat Stok IN / OUT / Kedatangan</h2>
+          <p class="text-xs text-slate-500 mb-4">Setiap transaksi IN akan memperbarui status kedatangan jika terhubung ke No. PO & Kode Material.</p>
+
+          <form id="movementForm" class="space-y-3.5 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Entitas *</label>
+                <select id="mvEntity" required class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                  <option value="MNM">MNM</option>
+                  <option value="GPA">GPA</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Tipe Mutasi *</label>
+                <select id="mvType" required class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                  <option value="IN">IN (Kedatangan / Masuk)</option>
+                  <option value="OUT">OUT (Pengeluaran / Keluar)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Tanggal *</label>
+                <input id="mvDate" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Qty *</label>
+                <input id="mvQty" type="number" step="any" min="0.01" required placeholder="0"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Kode Material *</label>
+              <input id="mvMaterialCode" type="text" required placeholder="Contoh: MAT-001"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 uppercase" />
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nama Barang *</label>
+              <input id="mvMaterialName" type="text" required placeholder="Nama material / sparepart / supplies"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">No. PO / Referensi</label>
+                <input id="mvPoNo" type="text" placeholder="PO-2026-..."
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Satuan</label>
+                <input id="mvUnit" type="text" placeholder="PCS / BOX / LTR"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Penerima / Tujuan / Keterangan</label>
+              <input id="mvNote" type="text" placeholder="Surat jalan, lokasi transit, atau pemakai"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Transaksi
+            </button>
+          </form>
+        </div>
+
+        <!-- History Table -->
+        <div class="lg:col-span-2 bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Riwayat Stok IN / OUT & Kedatangan</h2>
+              <p class="text-xs text-slate-500">Log seluruh barang masuk/kedatangan dan barang keluar.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="mvFilterType" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                <option value="ALL">Semua Tipe</option>
+                <option value="IN">IN (Kedatangan)</option>
+                <option value="OUT">OUT (Keluar)</option>
+              </select>
+              <input id="mvSearch" type="text" placeholder="Cari material / PO..."
+                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
+            </div>
+          </div>
+
+          <div class="table-scroll overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-3">Tanggal</th>
+                  <th class="py-3 px-3">Entitas</th>
+                  <th class="py-3 px-3">Tipe</th>
+                  <th class="py-3 px-3">Kode Material</th>
+                  <th class="py-3 px-3">Nama Barang</th>
+                  <th class="py-3 px-3 text-right">Qty</th>
+                  <th class="py-3 px-3">No. PO / Ref</th>
+                  <th class="py-3 px-3">Keterangan</th>
+                  <th class="py-3 px-3 text-center no-print">Hapus</th>
+                </tr>
+              </thead>
+              <tbody id="movementTableBody" class="divide-y divide-slate-100 bg-white">
+                <tr><td colspan="9" class="py-8 text-center text-slate-400">Belum ada riwayat stok IN / OUT.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: EXCEL SYNC -->
+    <section id="tab-sync" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 space-y-5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Sinkronisasi PR Tracking Report (Excel / CSV)</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Unggah file <code class="bg-slate-100 px-1.5 py-0.5 rounded">.xlsx</code>, <code class="bg-slate-100 px-1.5 py-0.5 rounded">.xls</code>, atau <code class="bg-slate-100 px-1.5 py-0.5 rounded">.csv</code>.
+            Sistem akan otomatis mendeteksi kolom umum seperti <strong>Entity/Company</strong>, <strong>PR No</strong>, <strong>PO No</strong>, <strong>Material Code</strong>, <strong>Item Description</strong>, <strong>Qty</strong>, <strong>Received/Arrived</strong>, dan <strong>Vendor</strong>.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Entitas Default (jika tidak ada di file)</label>
+            <select id="syncDefaultEntity" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs">
+              <option value="MNM">MNM</option>
+              <option value="GPA">GPA</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih File PR Tracking Report</label>
+            <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Preview Area -->
+        <div id="syncPreviewBox" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Preview Data Terdeteksi (<span id="previewCount">0</span> baris)</h3>
+              <p id="previewMappingInfo" class="text-xs text-slate-500"></p>
+            </div>
+            <button id="confirmSyncBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Sinkronkan Sekarang
+            </button>
+          </div>
+
+          <div class="table-scroll overflow-x-auto border border-slate-200 rounded-lg max-h-80">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-100 text-slate-700 uppercase sticky top-0">
+                <tr>
+                  <th class="py-2.5 px-3">Entitas</th>
+                  <th class="py-2.5 px-3">No. PR</th>
+                  <th class="py-2.5 px-3">No. PO</th>
+                  <th class="py-2.5 px-3">Kode Material</th>
+                  <th class="py-2.5 px-3">Nama Barang</th>
+                  <th class="py-2.5 px-3 text-right">Qty PO</th>
+                  <th class="py-2.5 px-3 text-right">Tiba</th>
+                  <th class="py-2.5 px-3">Vendor</th>
+                </tr>
+              </thead>
+              <tbody id="syncPreviewBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="syncLogBox" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+          Riwayat sinkronisasi akan tampil di sini setelah proses sinkronisasi dijalankan.
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Input / Edit Manual PR-PO -->
+  <div id="prpoModal" class="fixed inset-0 z-40 bg-slate-900/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="prpoModalTitle" class="text-base font-bold text-slate-900">Input Manual PR / PO</h3>
+        <button id="closePrpoModal" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="prpoForm" class="space-y-3 text-xs">
+        <input type="hidden" id="prpoEditId" />
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Entitas *</label>
+            <select id="prpoEntity" required class="w-full px-3 py-2 rounded-lg border border-slate-300">
+              <option value="MNM">MNM</option>
+              <option value="GPA">GPA</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">No. PR</label>
+            <input id="prpoPrNo" type="text" placeholder="PR-..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">No. PO *</label>
+            <input id="prpoPoNo" type="text" required placeholder="PO-..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kode Material *</label>
+            <input id="prpoMaterialCode" type="text" required placeholder="MAT-001" class="w-full px-3 py-2 rounded-lg border border-slate-300 uppercase" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-700 mb-1">Nama Barang *</label>
+            <input id="prpoMaterialName" type="text" required placeholder="Deskripsi barang" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Qty PO *</label>
+            <input id="prpoQty" type="number" step="any" min="0" required value="1" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Qty Tiba</label>
+            <input id="prpoArrivedQty" type="number" step="any" min="0" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Satuan</label>
+            <input id="prpoUnit" type="text" placeholder="PCS" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Vendor</label>
+            <input id="prpoVendor" type="text" placeholder="Nama supplier/vendor" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
+            <input id="prpoNote" type="text" placeholder="ETA / status pengiriman" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="cancelPrpoModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-lg border border-slate-700"></div>
+
+  <!-- SheetJS for Excel parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Firebase Compat SDK (works smoothly with static hosting + optional config) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Optional external firebase config if present -->
+  <script src="./firebase-config.js" onerror="window.__NO_EXTERNAL_FB_CONFIG__ = true"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
