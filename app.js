@@ -14,6 +14,8 @@ function fdate(s){if(!s)return '';var p=String(s).split('-');return p.length===3
 function T(x){return String(x==null?'':x).trim();}
 function typeOf(c){return TYPE[T(c).charAt(0)]||null;}
 function isStock(c){var t=typeOf(c);return !!(t&&t.stock);}
+/* dihitung sebagai stok: kode 1/3, atau material yang punya Stok Awal */
+function inStk(c){if(isStock(c))return true;var x=S.mat.find(function(m){return T(m.code)===T(c);});return !!(x&&+x.open);}
 function pl(t,c){return '<span class="pill '+c+'">'+esc(t)+'</span>';}
 function pill(c){var t=typeOf(c);return t?pl(t.k,t.cls):'';}
 function kk(po,code){var p=T(po),c=T(code);return p&&c?p+'|'+c:'';}
@@ -149,7 +151,7 @@ function ctx(){var pm=poMap(),c={pm:pm,g:groups(pm),tot:totMap(),mm:matMap()};if
 function stockMap(){var m={};
   S.mat.forEach(function(x){var c=T(x.code),q=+x.open||0;if(!c||!q)return;var o=m[c]||(m[c]={in:0,out:0,open:0});o.open+=q;});
   S.rows.forEach(function(r){if(!isStock(r.code)||!T(r.gr))return;var c=T(r.code),o=m[c]||(m[c]={in:0,out:0,open:0}),q=+r.qty||0;o.in+=q;if(r.taken==='YA'&&!T(r.bppbId))o.out+=q;});
-  S.bppbs.forEach(function(b){if(b.status!=='Dikeluarkan')return;b.lines.forEach(function(l){var c=T(l.code);if(!isStock(c))return;var o=m[c]||(m[c]={in:0,out:0,open:0});o.out+=+l.qty||0;});});
+  S.bppbs.forEach(function(b){if(b.status!=='Dikeluarkan')return;b.lines.forEach(function(l){var c=T(l.code);if(!(isStock(c)||(m[c]&&m[c].open)))return;var o=m[c]||(m[c]={in:0,out:0,open:0});o.out+=+l.qty||0;});});
   return m;}
 function matOf(code){return S.mat.find(function(x){return T(x.code)===T(code);});}
 function nameFor(code,self){if(!code)return '';var m=matOf(code);if(m&&T(m.name))return m.name;
@@ -459,12 +461,12 @@ function vFormBppb(){var f=ui.form,h=f.h;
   (f.err.length?'<ul class="errors">'+f.err.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'')+
   '<div class="bar"><span></span><div class="l"><button class="btn sec" data-act="cancelform">Batal</button><button class="btn" data-act="submitbppb">Simpan BPPB</button></div></div></div>'+DLS;}
 function refreshBppbLine(i,sm){var f=ui.form,l=f.lines[i],tr=document.getElementById('fl-'+i);if(!tr)return;sm=sm||stockMap();
-  var code=T(l.code),m=matOf(code),s=sm[code],st=isStock(code);
+  var code=T(l.code),m=matOf(code),s=sm[code],st=inStk(code);
   var srvAv=!st&&typeOf(code)?S.rows.filter(function(r){return T(r.code)===code&&r.taken!=='YA';}).reduce(function(a,r){return a+((+r.qty||0)-(+r.outQty||0));},0):0;
   tr.querySelector('[data-x=name]').textContent=code?(nameFor(code)||(typeOf(code)?'Item belum ada di database':'Kode tidak valid')):'';
   tr.querySelector('[data-x=unit]').textContent=code?unitOf(code):'';
   tr.querySelector('[data-x=loc]').textContent=m?[m.store,m.bin].filter(T).join(' / '):'';
-  tr.querySelector('[data-x=avail]').textContent=code&&typeOf(code)?fmt(st?(s?s.in-s.out:0):srvAv):'';}
+  tr.querySelector('[data-x=avail]').textContent=code&&typeOf(code)?fmt(st?(s?(s.open||0)+s.in-s.out:0):srvAv):'';}
 function refreshBppbAll(){var sm=stockMap();ui.form.lines.forEach(function(l,i){refreshBppbLine(i,sm);});}
 function submitBppb(){var f=ui.form,h=f.h,e=[],lines=f.lines.filter(function(l){return T(l.code)||T(l.qty);}),sm=stockMap(),used={};
   if(!T(h.by))e.push('Pemohon wajib diisi.');if(!T(h.dept))e.push('Departemen / divisi wajib diisi.');if(!h.date)e.push('Tanggal wajib diisi.');if(!lines.length)e.push('Isi minimal satu material.');
@@ -472,9 +474,9 @@ function submitBppb(){var f=ui.form,h=f.h,e=[],lines=f.lines.filter(function(l){
   lines.forEach(function(l,i){var n='Baris '+(i+1)+': ',code=T(l.code);
     if(!code)e.push(n+'Material Code kosong.');
     else if(!typeOf(code))e.push(n+'kode tidak valid.');
-    else if(!isStock(code)){var srvAv=S.rows.filter(function(r){return T(r.code)===code&&r.taken!=='YA';}).reduce(function(a,r){return a+((+r.qty||0)-(+r.outQty||0));},0);if((+l.qty||0)>srvAv)e.push(n+'qty servis siap ambil tidak cukup, tersedia '+fmt(srvAv)+'.');}
+    else if(!inStk(code)){var srvAv=S.rows.filter(function(r){return T(r.code)===code&&r.taken!=='YA';}).reduce(function(a,r){return a+((+r.qty||0)-(+r.outQty||0));},0);if((+l.qty||0)>srvAv)e.push(n+'qty servis siap ambil tidak cukup, tersedia '+fmt(srvAv)+'.');}
     if(!(+l.qty>0))e.push(n+'Qty keluar harus lebih dari 0.');
-    else if(isStock(code)){used[code]=(used[code]||0)+(+l.qty);var s=sm[code],av=s?s.in-s.out:0;if(used[code]>av)e.push(n+'stok tidak cukup, tersedia '+fmt(av)+', diminta '+fmt(used[code])+'.');}
+    else if(inStk(code)){used[code]=(used[code]||0)+(+l.qty);var s=sm[code],av=s?(s.open||0)+s.in-s.out:0;if(used[code]>av)e.push(n+'stok tidak cukup, tersedia '+fmt(av)+', diminta '+fmt(used[code])+'.');}
     else{used[code]=(used[code]||0)+(+l.qty);var srvAv=S.rows.filter(function(r){return T(r.code)===code&&r.taken!=='YA';}).reduce(function(a,r){return a+((+r.qty||0)-(+r.outQty||0));},0);if(used[code]>srvAv)e.push(n+'qty servis siap ambil tidak cukup, tersedia '+fmt(srvAv)+', diminta '+fmt(used[code])+'.');}});
   if(e.length){f.err=e;render();return;}
   var b={id:uid(),no:T(h.no)||nextNo('BPPB US',h.date),date:h.date,by:T(h.by),dept:T(h.dept),purpose:T(h.purpose),dest:T(h.dest),vehicle:T(h.vehicle),driver:T(h.driver),sjkNo:T(h.sjk),
@@ -485,7 +487,7 @@ function submitBppb(){var f=ui.form,h=f.h,e=[],lines=f.lines.filter(function(l){
 function issueBppb(id){var b=S.bppbs.find(function(x){return x.id===id;});if(!b||b.status!=='Diminta')return;
   var sm=stockMap(),e=[],used={};
   b.lines.forEach(function(l){var c=T(l.code);used[c]=(used[c]||0)+(+l.qty);
-    if(isStock(c)){var s=sm[c],av=s?s.in-s.out:0;if(used[c]>av)e.push(c+' '+nameFor(c)+': stok tersedia '+fmt(av)+', diminta '+fmt(used[c])+'.');}
+    if(inStk(c)){var s=sm[c],av=s?(s.open||0)+s.in-s.out:0;if(used[c]>av)e.push(c+' '+nameFor(c)+': stok tersedia '+fmt(av)+', diminta '+fmt(used[c])+'.');}
     else{var srvAv=S.rows.filter(function(r){return T(r.code)===c&&r.taken!=='YA';}).reduce(function(a,r){return a+((+r.qty||0)-(+r.outQty||0));},0);if(used[c]>srvAv)e.push(c+' '+nameFor(c)+': tersedia '+fmt(srvAv)+', diminta '+fmt(used[c])+'.');}});
   if(e.length){ui.msg={t:'err',x:'Stok / barang tidak cukup. '+e.join(' ')};render();return;}
   b.status='Dikeluarkan';b.issued=today();b.sjk={no:b.sjkNo||nextNo('SJK',b.issued),date:b.issued};
