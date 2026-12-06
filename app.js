@@ -337,10 +337,8 @@ function parseTSV(t){var rows=[],row=[],cur='',q=false;
   for(var i=0;i<t.length;i++){var c=t[i];
     if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
     else if(c==='"'&&cur===''){q=true;}
-    else if(c==='	'){row.push(cur);cur='';}
-    else if(c==='
-'||c===''){if(c===''&&t[i+1]==='
-')i++;row.push(cur);rows.push(row);row=[];cur='';}
+    else if(c==='\t'){row.push(cur);cur='';}
+    else if(c==='\r'||c==='\n'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}
     else cur+=c;}
   if(cur!==''||row.length){row.push(cur);rows.push(row);}
   while(rows.length&&rows[rows.length-1].every(function(x){return x==='';}))rows.pop();
