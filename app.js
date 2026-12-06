@@ -335,7 +335,8 @@ function gridInput(el){var cfg=CFG[ui.view],id=el.dataset.id,f=el.dataset.f;var 
 /* ---------- paste ke grid ---------- */
 function parseTSV(t){var rows=[],row=[],cur='',q=false;
   for(var i=0;i<t.length;i++){var c=t[i];
-    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}\n    else if(c==='"'&&cur===''){q=true;}
+    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+    else if(c==='"'&&cur===''){q=true;}
     else if(c==='\t'){row.push(cur);cur='';}
     else if(c==='\r'||c==='\n'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}
     else cur+=c;}
