@@ -35,7 +35,7 @@ function toISO(v){
   m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(m){var a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;if(a>12&&b<=12)return ymd(y,b,a);if(b>12&&a<=12)return ymd(y,a,b);return ymd(y,b,a);}
   m=s.match(/^(\d{1,2})[\s\-./]+([A-Za-z]+)[\s\-./]+(\d{2,4})$/);if(m){var mo=MONTHS[m[2].toLowerCase().slice(0,3)];var y2=+m[3];if(y2<100)y2+=2000;if(mo)return ymd(y2,mo,+m[1]);}
   m=s.match(/^([A-Za-z]+)[\s\-./]+(\d{1,2}),?\s*(\d{2,4})$/);if(m){var mo2=MONTHS[m[1].toLowerCase().slice(0,3)];var y3=+m[3];if(y3<100)y3+=2000;if(mo2)return ymd(y3,mo2,+m[2]);}
-  var p=Date.parse(s);if(!isNaN(p)){var d2=new Date(p+43200000);return ymd(d2.getFullYear(),d2.getMonth()+1,d2.getDate());}
+  var p=Date.parse(s);if(!isNaN(p)){var d2=new Date(p+43200000);return ymd(d2.getUTCFullYear(),d2.getUTCMonth()+1,d2.getUTCDate());}
   return '';}
 function numStr(v){
   if(typeof v==='number')return isFinite(v)?String(v):'';
