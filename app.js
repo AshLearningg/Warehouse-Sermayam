@@ -663,7 +663,7 @@ app.addEventListener('change',function(e){var t=e.target;
   if(t.dataset&&t.dataset.fl!==undefined&&ui.form){var i=+t.dataset.fl,l=ui.form.lines[i],fld=t.dataset.ff;
     if(fld==='code'){var rc=resolveCode(t.value);l.code=rc;if(t.value!==rc)t.value=rc;
       if(ui.form.t==='dtg'){var nm=nameFor(rc);if(nm&&!T(l.name)){l.name=nm;var ni=document.querySelector('[data-fl="'+i+'"][data-ff="name"]');if(ni)ni.value=nm;}refreshDtgLine(i);}
-      else refreshBppbLine(i);return;}
+      else refreshBppbLine(i);return;}}
   if(t.dataset&&t.dataset.f&&t.closest('#tb'))gridInput(t);});
 app.addEventListener('paste',function(e){var t=e.target;if(!t.dataset)return;
   var txt=(e.clipboardData||window.clipboardData).getData('text');if(!txt)return;
