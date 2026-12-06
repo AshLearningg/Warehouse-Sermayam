@@ -333,12 +333,12 @@ function gridInput(el){var cfg=CFG[ui.view],id=el.dataset.id,f=el.dataset.f;var 
   syncRow(r);save();updateRow(id);}
 
 /* ---------- paste ke grid ---------- */
-function parseTSV(t){var rows=[],row=[],cur='',q=false;
+function parseTSV(t){var rows=[],row=[],cur='',q=false,DQ=String.fromCharCode(34),TB=String.fromCharCode(9),LF=String.fromCharCode(10),CR=String.fromCharCode(13);
   for(var i=0;i<t.length;i++){var c=t[i];
-    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
-    else if(c==='"'&&cur===''){q=true;}
-    else if(c==='\t'){row.push(cur);cur='';}
-    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}
+    if(q){if(c===DQ){if(t[i+1]===DQ){cur+=DQ;i++;}else q=false;}else cur+=c;}
+    else if(c===DQ&&cur===''){q=true;}
+    else if(c===TB){row.push(cur);cur='';}
+    else if(c===LF||c===CR){if(c===CR&&t[i+1]===LF)i++;row.push(cur);rows.push(row);row=[];cur='';}
     else cur+=c;}
   if(cur!==''||row.length){row.push(cur);rows.push(row);}
   while(rows.length&&rows[rows.length-1].every(function(x){return x==='';}))rows.pop();
