@@ -13,7 +13,6 @@ function fdate(s){if(!s)return '';var p=String(s).split('-');return p.length===3
 function T(x){return String(x==null?'':x).trim();}
 function typeOf(c){return TYPE[T(c).charAt(0)]||null;}
 function isStock(c){var t=typeOf(c);return !!(t&&t.stock);}
-/* dihitung sebagai stok: kode 1/3, atau material yang punya Stok Awal */
 function inStk(c){if(isStock(c))return true;var x=S.mat.find(function(m){return T(m.code)===T(c);});return !!(x&&+x.open);}
 function pl(t,c){return '<span class="pill '+c+'">'+esc(t)+'</span>';}
 function pill(c){var t=typeOf(c);return t?pl(t.k,t.cls):'';}
@@ -92,7 +91,6 @@ function normalizeState(s){
 }
 function load(){var s=null;try{var r=localStorage.getItem(KEY);if(r)s=JSON.parse(r);}catch(e){}
   return normalizeState(s||seed());}
-/* stok awal dari Excel (stok-awal.js): dimuat sekali, material yang namanya sudah ada tidak ditimpa */
 function applyStokAwal(s){
   if(!s||s.stokAwalLoaded||!window.STOK_AWAL||!window.STOK_AWAL.length)return false;
   s.mat=s.mat||[];var names={},codes={};
@@ -510,7 +508,6 @@ function issueBppb(id){var b=S.bppbs.find(function(x){return x.id===id;});if(!b|
     else{var srvAv=S.rows.filter(function(r){return T(r.code)===c&&r.taken!=='YA';}).reduce(function(a,r){return a+((+r.qty||0)-(+r.outQty||0));},0);if(used[c]>srvAv)e.push(c+' '+nameFor(c)+': tersedia '+fmt(srvAv)+', diminta '+fmt(used[c])+'.');}});
   if(e.length){ui.msg={t:'err',x:'Stok / barang tidak cukup. '+e.join(' ')};render();return;}
   b.status='Dikeluarkan';b.issued=today();b.sjk={no:b.sjkNo||nextNo('SJK',b.issued),date:b.issued};
-  /* tandai baris kedatangan yang habis diambil (FIFO) */
   b.lines.forEach(function(l){var rem=+l.qty,c=T(l.code);
     S.rows.map(function(r,i){return {r:r,i:i};}).filter(function(x){return T(x.r.code)===c&&(isStock(c)?T(x.r.gr):true)&&x.r.taken!=='YA';})
       .sort(function(a,b2){var da=a.r.date||'',db=b2.r.date||'';return da<db?-1:da>db?1:a.i-b2.i;})
