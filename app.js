@@ -91,16 +91,25 @@ function normalizeState(s){
 }
 function load(){var s=null;try{var r=localStorage.getItem(KEY);if(r)s=JSON.parse(r);}catch(e){}
   return normalizeState(s||seed());}
+/* stok awal dari Excel (stok-awal.js). Dijalankan sekali per versi data (STOK_AWAL_VER).
+   - material yang sudah ada (kode sama) tidak ditimpa; Stok Awal hanya diisi bila masih kosong
+   - baris sementara dari impor lama (kode berawalan 1TMP/2TMP/3TMP) dibuang bila belum dipakai transaksi apa pun */
+var _stokAwalChanged=false;
 function applyStokAwal(s){
-  if(!s||s.stokAwalLoaded||!window.STOK_AWAL||!window.STOK_AWAL.length)return false;
-  s.mat=s.mat||[];var names={},codes={};
-  s.mat.forEach(function(m){names[T(m.name).toLowerCase()]=m;codes[T(m.code)]=1;});
+  var ver=window.STOK_AWAL_VER||'';
+  if(!s||!window.STOK_AWAL||!window.STOK_AWAL.length||s.stokAwalVer===ver)return false;
+  s.mat=s.mat||[];
+  var used={};
+  (s.rows||[]).concat(s.po||[]).forEach(function(r){var c=T(r.code);if(c)used[c]=1;});
+  (s.bppbs||[]).forEach(function(b){(b.lines||[]).forEach(function(l){var c=T(l.code);if(c)used[c]=1;});});
+  s.mat=s.mat.filter(function(m){return !(/^[123]TMP\d/.test(T(m.code))&&!used[T(m.code)]);});
+  var byCode={};s.mat.forEach(function(m){byCode[T(m.code)]=m;});
   window.STOK_AWAL.forEach(function(x){
-    var ex=names[T(x.n).toLowerCase()];
+    var ex=byCode[x.c];
     if(ex){if(!T(ex.open))ex.open=String(x.o);return;}
-    if(codes[x.c])return;
-    s.mat.push(blankMat({code:x.c,name:x.n,unit:x.u,cat:x.k,grp:x.g,use:x.f,min:String(x.m),open:String(x.o),store:x.s,bin:x.b}));});
-  s.stokAwalLoaded=true;return true;}
+    var m=blankMat({code:x.c,name:x.n,unit:x.u,cat:x.k,grp:x.g,use:x.f,min:String(x.m),open:String(x.o),store:x.s,bin:x.b});
+    s.mat.push(m);byCode[x.c]=m;});
+  s.stokAwalLoaded=true;s.stokAwalVer=ver;_stokAwalChanged=true;return true;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}fbPush();}
 
 /* ---------- firebase sync ---------- */
@@ -129,12 +138,14 @@ function applyRemoteSnapshot(val){
   if(!val||typeof val!=='object')return false;
   var nextState=normalizeState(JSON.parse(JSON.stringify(val)));
   var incoming=JSON.stringify(nextState);
-  if(incoming===JSON.stringify(S))return false;
+  var needPush=!!window.STOK_AWAL_VER&&val.stokAwalVer!==window.STOK_AWAL_VER;
+  if(incoming===JSON.stringify(S)){if(needPush)fbPush();return false;}
   _fbApplying=true;
   S=nextState;
   try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
   render();
   _fbApplying=false;
+  if(_stokAwalChanged||needPush){_stokAwalChanged=false;fbPush();}
   return true;
 }
 function fbStartSync(){
