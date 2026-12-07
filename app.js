@@ -653,6 +653,9 @@ function vFollow(){var min=+ui.fu||0,items=pendingRows(min),gs=groupBy(items,fun
 var NAV=[['datang','Kedatangan'],['po','PR & PO'],['stok','Stock Material'],['mat','Database Material'],['ambil','Data Pengeluaran (SJK)'],['follow','Follow Up'],['div','Database Divisi']];
 /* ---------- akun & hak akses ---------- */
 var AUTH={on:false,user:null,editor:false,listed:false,ready:false,err:'',busy:false,list:[]};
+/* admin tetap: selalu editor dan bisa mengatur daftar editor (harus sama dengan aturan di database.rules.json) */
+var ADMINS=['achmadsafii.gpa@gmail.com'];
+function isAdmin(e){return ADMINS.indexOf(T(e).toLowerCase())>=0;}
 function authEval(){AUTH.editor=!!(AUTH.user&&AUTH.listed&&AUTH.user.emailVerified);}
 function RO(){return AUTH.on&&!AUTH.editor;}
 function encMail(e){return T(e).toLowerCase().replace(/\./g,',');}
@@ -672,7 +675,7 @@ function vAkses(){
   return msgHTML()+'<div class="panel"><h2>Akses Editor</h2><p class="hint" style="margin-top:0">Hanya email di daftar ini yang bisa menambah, mengubah, dan menghapus data. Orang lain tetap bisa masuk, tetapi hanya melihat. Orang yang akan jadi editor harus lebih dulu membuat akun (Daftar akun baru di halaman masuk) dengan email yang sama.</p>'+
    '<div class="l" style="margin-bottom:12px"><input id="ed-new" type="email" placeholder="email@perusahaan.com" style="width:280px"><button class="btn" data-act="edadd">Tambah editor</button></div>'+
    '<div class="scroll"><table><thead><tr><th>Email editor</th><th></th></tr></thead><tbody>'+
-   (AUTH.list.length?AUTH.list.slice().sort().map(function(e){return '<tr><td>'+esc(e)+(e===me?' '+pl('Anda','info'):'')+'</td><td class="act">'+(e===me?'':'<button class="btn sm danger" data-act="eddel" data-v="'+esc(e)+'">Hapus</button>')+'</td></tr>';}).join(''):'<tr><td colspan="2" class="empty">Belum ada editor.</td></tr>')+'</tbody></table></div></div>';}
+   (AUTH.list.length?AUTH.list.slice().sort().map(function(e){return '<tr><td>'+esc(e)+(isAdmin(e)?' '+pl('Admin','t2'):'')+(e===me?' '+pl('Anda','info'):'')+'</td><td class="act">'+(e===me||isAdmin(e)?'':'<button class="btn sm danger" data-act="eddel" data-v="'+esc(e)+'">Hapus</button>')+'</td></tr>';}).join(''):'<tr><td colspan="2" class="empty">Belum ada editor.</td></tr>')+'</tbody></table></div></div>';}
 function authStart(){
   if(!(window.firebase&&window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.databaseURL)){AUTH.on=false;AUTH.editor=true;AUTH.ready=true;render();return;}
   AUTH.on=true;render();
@@ -686,8 +689,8 @@ function authStart(){
     edRef=firebase.database().ref('editors');
     edRef.on('value',function(snap){
       var v=snap.val()||{},was=AUTH.editor;
-      AUTH.list=Object.keys(v).filter(function(k){return v[k]===true;}).map(function(k){return k.replace(/,/g,'.');});
-      AUTH.listed=v[encMail(user.email)]===true;authEval();
+      AUTH.list=Object.keys(v).filter(function(k){return v[k]===true;}).map(function(k){return k.replace(/,/g,'.');});ADMINS.forEach(function(a){if(AUTH.list.indexOf(a)<0)AUTH.list.push(a);});
+      AUTH.listed=v[encMail(user.email)]===true||isAdmin(user.email);authEval();
       var first=!AUTH.ready;AUTH.ready=true;fbStartSync();
       if(first||was!==AUTH.editor||ui.view==='akses'){if(!AUTH.editor&&ui.view==='akses')ui.view='datang';render();}
     },function(err){AUTH.editor=false;AUTH.ready=true;fbStartSync();render();});

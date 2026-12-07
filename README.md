@@ -9,5 +9,5 @@ Paket file aplikasi web siap upload ke repository / hosting:
 ## Login dan hak akses editor
 - Login memakai Firebase Authentication (Email/Password). Semua orang yang punya akun bisa melihat data; hanya email yang ada di daftar `editors` yang bisa mengubah data.
 - Aturan keamanan ada di `database.rules.json` (tempel di Realtime Database > Rules > Publish). Aturan ini yang menjaga data, bukan hanya tampilan app.
-- Editor pertama dimasukkan lewat konsol: Realtime Database > Data > tambah `editors` > `emailanda@gmail,com` = `true` (titik di email diganti koma). Setelah itu editor lain ditambah dari tab **Akses Editor** di app.
+- Admin tetap ditulis di dua tempat yang harus sama: konstanta `ADMINS` di `app.js` dan aturan di `database.rules.json`. Admin otomatis editor dan menambah editor lain dari tab **Akses Editor**.
 - Akun baru wajib memverifikasi email (link dikirim Firebase) sebelum bisa menjadi editor.
