@@ -13,7 +13,7 @@ function fdate(s){if(!s)return '';var p=String(s).split('-');return p.length===3
 function T(x){return String(x==null?'':x).trim();}
 function typeOf(c){return TYPE[T(c).charAt(0)]||null;}
 function isStock(c){var t=typeOf(c);return !!(t&&t.stock);}
-function inStk(c){if(isStock(c))return true;var x=S.mat.find(function(m){return T(m.code)===T(c);});return !!(x&&+x.open);}
+function inStk(c){if(isStock(c))return true;return S.mat.some(function(m){return T(m.code)===T(c)&&+m.open;});}
 function pl(t,c){return '<span class="pill '+c+'">'+esc(t)+'</span>';}
 function pill(c){var t=typeOf(c);return t?pl(t.k,t.cls):'';}
 function kk(po,code){var p=T(po),c=T(code);return p&&c?p+'|'+c:'';}
@@ -99,16 +99,21 @@ function applyStokAwal(s){
   var ver=window.STOK_AWAL_VER||'';
   if(!s||!window.STOK_AWAL||!window.STOK_AWAL.length||s.stokAwalVer===ver)return false;
   s.mat=s.mat||[];
-  var used={};
-  (s.rows||[]).concat(s.po||[]).forEach(function(r){var c=T(r.code);if(c)used[c]=1;});
-  (s.bppbs||[]).forEach(function(b){(b.lines||[]).forEach(function(l){var c=T(l.code);if(c)used[c]=1;});});
-  s.mat=s.mat.filter(function(m){return !(/^[123]TMP\d/.test(T(m.code))&&!used[T(m.code)]);});
-  var byCode={};s.mat.forEach(function(m){byCode[T(m.code)]=m;});
+  var byOn={},byNB={};
+  function lc(x){return T(x).toLowerCase();}
+  s.mat.forEach(function(m){if(!byOn[lc(m.name)])byOn[lc(m.name)]=m;var k=lc(m.name)+'|'+lc(m.bin);if(!byNB[k])byNB[k]=m;});
   window.STOK_AWAL.forEach(function(x){
-    var ex=byCode[x.c];
-    if(ex){if(!T(ex.open))ex.open=String(x.o);return;}
-    var m=blankMat({code:x.c,name:x.n,unit:x.u,cat:x.k,grp:x.g,use:x.f,min:String(x.m),open:String(x.o),store:x.s,bin:x.b});
-    s.mat.push(m);byCode[x.c]=m;});
+    var ex=byOn[lc(x.on)]||byNB[lc(x.n)+'|'+lc(x.b)];
+    if(ex){
+      if(lc(ex.name)===lc(x.on))ex.name=x.n;
+      if(!T(ex.code)||/^[123]TMP\d/.test(T(ex.code)))ex.code=x.c;
+      if(!T(ex.acc))ex.acc=x.a;
+      if(T(ex.open)==='')ex.open=String(x.o);
+      [['unit','u'],['cat','k'],['grp','g'],['use','f'],['store','s'],['bin','b']].forEach(function(p){if(!T(ex[p[0]]))ex[p[0]]=x[p[1]];});
+      if(T(ex.min)==='')ex.min=String(x.m);
+      return;}
+    var m=blankMat({code:x.c,acc:x.a,name:x.n,unit:x.u,cat:x.k,grp:x.g,use:x.f,min:String(x.m),open:String(x.o),store:x.s,bin:x.b});
+    s.mat.push(m);byOn[lc(x.on)]=m;byNB[lc(x.n)+'|'+lc(x.b)]=m;});
   s.stokAwalLoaded=true;s.stokAwalVer=ver;_stokAwalChanged=true;return true;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}fbPush();}
 
@@ -190,17 +195,22 @@ function groups(){var pm=poMap(),tm=totMap(),g={};
   Object.keys(g).forEach(function(k){var o=g[k];o.tot+=o.gr;});
   return g;}
 function stockMap(){var m={};
-  S.mat.forEach(function(x){var c=T(x.code);if(!c)return;m[c]={in:0,out:0,open:+x.open||0};});
+  S.mat.forEach(function(x){var c=T(x.code);if(!c)return;var o=m[c]||(m[c]={in:0,out:0,open:0});o.open+=(+x.open||0);});
   S.rows.forEach(function(r){if(!isStock(r.code)||!T(r.gr))return;var c=T(r.code),o=m[c]||(m[c]={in:0,out:0,open:0}),q=+r.qty||0;o.in+=q;if(r.bppbId)o.out+=q;});
   S.bppbs.forEach(function(b){if(b.status!=='Dikeluarkan')return;b.lines.forEach(function(l){var c=T(l.code);if(!(isStock(c)||(m[c]&&m[c].open)))return;
     var o=m[c]||(m[c]={in:0,out:0,open:0});o.out+=(+l.qty||0);});});
   return m;}
-function stockList(){var sm=stockMap(),seen={},out=[];
-  function add(code,m){var c=T(code);if(!c||seen[c])return;if(!inStk(c))return;seen[c]=1;
-    var s=sm[c]||{in:0,out:0,open:0},st=(s.open||0)+s.in-s.out,min=m?+m.min||0:0;
-    out.push({code:c,m:m,name:(m&&T(m.name))||nameFor(c),open:s.open||0,in:s.in,out:s.out,stock:st,need:!!(m&&T(m.min)!==''&&st<=min)});}
-  S.mat.forEach(function(m){add(m.code,m);});
-  S.rows.forEach(function(r){if(isStock(r.code)&&T(r.gr))add(r.code,matOf(r.code));});
+/* nama tanpa kode bin di belakang, mis. "HELM SAFETY WHITE (A1.1)" -> "HELM SAFETY WHITE" */
+function cleanName(n,bin){var t=T(n).replace(/\s+/g,' '),m=t.match(/\s*\(([A-Za-z]{1,2}\d{1,2}(?:\.\d{1,2})?)\)\s*$/);return m&&T(bin).toUpperCase()===m[1].toUpperCase()?t.slice(0,m.index).trim():t;}
+/* satu baris per material (kode + bin); mutasi masuk/keluar per kode dibebankan ke baris pertama dengan kode itu */
+function stockList(){var sm=stockMap(),first={},hasMat={},names={},out=[];
+  S.mat.forEach(function(m){var c=T(m.code);if(!c)return;(names[c]=names[c]||{})[cleanName(m.name,m.bin).toUpperCase()]=1;});
+  S.mat.forEach(function(m){var c=T(m.code),s=(c&&sm[c])||{in:0,out:0},op=+m.open||0,i=0,o=0;
+    if(c){hasMat[c]=1;if(!first[c]){first[c]=1;i=s.in;o=s.out;}}
+    var st=op+i-o;
+    out.push({id:m.id,code:c,m:m,name:T(m.name)||nameFor(c),open:op,in:i,out:o,stock:st,need:T(m.min)!==''&&st<=(+m.min||0),dup:!!(c&&Object.keys(names[c]).length>1)});});
+  Object.keys(sm).forEach(function(c){if(hasMat[c]||!inStk(c))return;var s=sm[c],st=s.open+s.in-s.out;
+    out.push({id:'',code:c,m:null,name:nameFor(c),open:0,in:s.in,out:s.out,stock:st,need:false,dup:false});});
   return out;}
 function postFix(r,o){o=o||{};var k=kk(r.po,r.code),pm=poMap();
   if(o.q&&k&&pm[k]>0&&!T(r.qtyPo))r.qtyPo=String(pm[k]);
@@ -234,7 +244,7 @@ function infoPo(r){var e=[],fl=[];
   return {e:e,fl:fl,txt:[r.pr,r.po,r.supplier,r.div,r.code,r.name,r.note].join(' ').toLowerCase(),cells:{}};
 }
 function infoMat(r){var e=[],fl=[],m=stockMap()[T(r.code)];
-  if(T(r.code)||T(r.name)){if(!T(r.code))e.push('Kode kosong');if(!T(r.name))e.push('Nama kosong');}
+  if(T(r.code)||T(r.name)){if(!T(r.name))e.push('Nama kosong');}
   if(m&&T(r.min)!==''&&((m.open||0)+m.in-m.out)<=(+r.min||0))fl.push('need');
   if(e.length)fl.push('bad');
   return {e:e,fl:fl,txt:[r.code,r.acc,r.name,r.cat,r.use,r.grp,r.store,r.bin].join(' ').toLowerCase(),cells:{}};
@@ -462,20 +472,25 @@ function submitDtg(){var f=ui.form,h=f.h,e=[],lines=f.lines.filter(function(l){r
   render();}
 
 /* ---------- Stock Material ---------- */
+var EDITF=[['code','Material Code Yonyou','mono'],['acc','Material Code Accurate','mono'],['name','Item Name / deskripsi',''],['unit','Satuan',''],['cat','Category',''],['use','Kegunaan',''],['grp','Group',''],['min','Min Stock',''],['open','Stok Awal',''],['store','Store',''],['bin','Bin Lock','']];
+function editMatHTML(){var m=ui.editMat&&S.mat.find(function(x){return x.id===ui.editMat;});if(!m)return '';
+  return '<div class="panel" id="medit"><h2 style="margin:0 0 4px">Ubah material</h2><p class="hint" style="margin:0 0 10px">Kode Yonyou boleh dikosongkan dan diisi nanti. Stok masuk/keluar mengikuti kode Yonyou.</p>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">'+EDITF.map(function(f){return '<div><label style="font-size:12px;color:var(--muted)">'+f[1]+'</label><input data-ef="'+f[0]+'" class="'+f[2]+'" value="'+esc(m[f[0]])+'"'+(f[0]==='min'||f[0]==='open'?' type="number" step="any"':'')+(f[0]==='name'?' style="grid-column:span 2"':'')+'></div>';}).join('')+'</div>'+
+   '<div class="l" style="margin-top:12px"><button class="btn" data-act="msave" data-id="'+m.id+'">Simpan perubahan</button><button class="btn sec" data-act="mcancel">Batal</button></div></div>';}
 function vStok(){
   var svc=S.rows.filter(function(r){var t=typeOf(r.code);return t&&!t.stock;});
-  return '<div class="tiles" id="stiles"></div>'+msgHTML()+
+  return '<div class="tiles" id="stiles"></div>'+msgHTML()+editMatHTML()+
   '<div class="panel"><div class="bar"><h2 style="margin:0">Stock Material</h2><div class="l"><input id="sq" style="width:220px" placeholder="Cari kode, nama, group, store" value="'+esc(ui.sq)+'"><select id="sf" style="width:auto"><option value="all">Semua status</option><option value="need"'+(ui.sf==='need'?' selected':'')+'>Need Order</option><option value="aman"'+(ui.sf==='aman'?' selected':'')+'>Aman</option></select></div></div>'+
-  '<p class="hint" style="margin-top:0">Stok = Stok Awal (dari Database Material) + penerimaan inventory (1xxxxx) dan capex (3xxxxx) yang sudah ber-GR, dikurangi pengeluaran SJK. Data material dari Database Material. Status Need Order saat stok sama dengan atau di bawah Min Stock.</p>'+
-  '<div class="scroll"><table><thead><tr><th>Material Code Yonyou</th><th>Material Code Accurate</th><th>Item Name</th><th>Category</th><th>Kegunaan</th><th>Group</th><th class="n">Min Stock</th><th>Store</th><th>Bin Lock</th><th class="n">Stok Awal</th><th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Stok</th><th>Status</th></tr></thead><tbody id="sb"></tbody></table></div></div>'+
+  '<p class="hint" style="margin-top:0">Satu baris per material dan lokasi bin (item yang sama di dua bin tampil sebagai dua baris). Stok = Stok Awal (dari Database Material) + penerimaan inventory (1xxxxx) dan capex (3xxxxx) yang sudah ber-GR, dikurangi pengeluaran SJK. Data material dari Database Material. Status Need Order saat stok sama dengan atau di bawah Min Stock.</p>'+
+  '<div class="scroll"><table><thead><tr><th>Material Code Yonyou</th><th>Material Code Accurate</th><th>Item Name</th><th>Category</th><th>Kegunaan</th><th>Group</th><th class="n">Min Stock</th><th>Store</th><th>Bin Lock</th><th class="n">Stok Awal</th><th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Stok</th><th>Status</th><th></th></tr></thead><tbody id="sb"></tbody></table></div></div>'+
   '<div class="panel"><h2>Servis (distribusi langsung)</h2><div class="scroll"><table><thead><tr><th>Tgl datang</th><th>No. GR</th><th>Item</th><th class="n">Qty</th><th>Diserahkan ke</th><th>Tgl</th><th>No SJK</th></tr></thead><tbody>'+
   (svc.length?svc.slice(-300).map(function(r){return '<tr><td>'+fdate(r.date)+'</td><td class="mono">'+esc(r.gr)+'</td><td>'+esc(r.code)+' '+esc(r.name)+'</td><td class="n">'+fmt(r.qty)+'</td><td>'+esc(r.by)+'</td><td>'+fdate(r.takenDate)+'</td><td class="mono">'+esc(r.sjk)+'</td></tr>';}).join(''):'<tr><td colspan="7" class="empty">Belum ada servis.</td></tr>')+'</tbody></table></div></div>';}
 function paintStock(){var all=stockList(),q=T(ui.sq).toLowerCase(),need=0,aman=0;
   all.forEach(function(x){if(x.need)need++;else aman++;});
   var list=all.filter(function(x){var m=x.m||{};var txt=[x.code,m.acc,x.name,m.cat,m.use,m.grp,m.store,m.bin].join(' ').toLowerCase();return (!q||txt.indexOf(q)>=0)&&(ui.sf==='all'||(ui.sf==='need'?x.need:!x.need));});
-  list.sort(function(a,b){return (b.need-a.need)||(a.code<b.code?-1:1);});
+  list.sort(function(a,b){return (b.need-a.need)||(T(a.name).toUpperCase()<T(b.name).toUpperCase()?-1:T(a.name).toUpperCase()>T(b.name).toUpperCase()?1:(T(a.m&&a.m.bin)<T(b.m&&b.m.bin)?-1:1));});
   document.getElementById('sb').innerHTML=list.length?list.map(function(x){var m=x.m||{};
-    return '<tr><td class="mono">'+esc(x.code)+(x.m?'':' '+pl('Belum di DB','t2'))+'</td><td class="mono">'+esc(m.acc)+'</td><td>'+esc(x.name)+'</td><td>'+esc(m.cat)+'</td><td>'+esc(m.use)+'</td><td>'+esc(m.grp)+'</td><td class="n">'+(x.m?fmt(x.min):'')+'</td><td>'+esc(m.store)+'</td><td>'+esc(m.bin)+'</td><td class="n">'+fmt(x.open)+'</td><td class="n">'+fmt(x.in)+'</td><td class="n">'+fmt(x.out)+'</td><td class="n"><b>'+fmt(x.stock)+'</b> '+esc(m.unit)+'</td><td>'+(x.need?pl('NEED ORDER','bad'):pl('AMAN','ok'))+'</td></tr>';}).join(''):'<tr><td colspan="14" class="empty">Belum ada data stok. Submit Data Kedatangan untuk inventory atau capex, atau isi Database Material.</td></tr>';
+    return '<tr><td class="mono">'+esc(x.code)+(!x.m?' '+pl('Belum di DB','t2'):!x.code?pl('Belum ada kode','t3'):x.dup?' '+pl('Kode dipakai item lain','t3'):'')+'</td><td class="mono">'+esc(m.acc)+'</td><td>'+esc(x.name)+'</td><td>'+esc(m.cat)+'</td><td>'+esc(m.use)+'</td><td>'+esc(m.grp)+'</td><td class="n">'+(x.m?fmt(x.min):'')+'</td><td>'+esc(m.store)+'</td><td>'+esc(m.bin)+'</td><td class="n">'+fmt(x.open)+'</td><td class="n">'+fmt(x.in)+'</td><td class="n">'+fmt(x.out)+'</td><td class="n"><b>'+fmt(x.stock)+'</b> '+esc(m.unit)+'</td><td>'+(x.need?pl('NEED ORDER','bad'):pl('AMAN','ok'))+'</td><td class="act">'+(x.id?'<button class="btn sm sec" data-act="medit" data-id="'+x.id+'">Ubah</button>':'')+'</td></tr>';}).join(''):'<tr><td colspan="15" class="empty">Belum ada data stok. Submit Data Kedatangan untuk inventory atau capex, atau isi Database Material.</td></tr>';
   document.getElementById('stiles').innerHTML='<div class="tile"><b>'+all.length+'</b><span>Item stok</span></div><div class="tile"><b>'+need+'</b><span>Need Order</span></div><div class="tile"><b>'+aman+'</b><span>Aman</span></div>';}
 
 /* ---------- Data Pengeluaran: SJK (Surat Jalan Keluar) ---------- */
@@ -691,7 +706,11 @@ app.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.tar
   var sel=t.dataset.f&&t.closest('#tb')?'[data-f="'+t.dataset.f+'"]':(t.dataset.fl!==undefined?'[data-ff="'+t.dataset.ff+'"]':null);if(!sel)return;
   var nx=tr.nextElementSibling;if(nx){var n=nx.querySelector(sel);if(n){e.preventDefault();n.focus();if(n.select)n.select();}}});
 app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,id=b.dataset.id,cfg=CFG[ui.view];
-  if(a==='nav'){ui.view=b.dataset.v;ui.doc=null;ui.wa=null;ui.form=null;ui.msg=null;render();window.scrollTo(0,0);}
+  if(a==='nav'){ui.editMat=null;ui.view=b.dataset.v;ui.doc=null;ui.wa=null;ui.form=null;ui.msg=null;render();window.scrollTo(0,0);}
+  else if(a==='medit'){ui.editMat=id;render();var pe=document.getElementById('medit');if(pe)pe.scrollIntoView({block:'center'});}
+  else if(a==='mcancel'){ui.editMat=null;render();}
+  else if(a==='msave'){var mt=S.mat.find(function(x){return x.id===id;});if(mt){document.querySelectorAll('#medit [data-ef]').forEach(function(el){mt[el.dataset.ef]=el.value.trim();});
+    save();ui.editMat=null;ui.msg={t:'ok',x:'Material "'+T(mt.name)+'" diperbarui.'};render();}}
   else if(a==='closedoc'){ui.doc=null;render();}
   else if(a==='pdfdoc'){downloadDocPdf();}
   else if(a==='reset'){arm(b,'Kosongkan semua data',function(){S={sample:false,settings:S.settings,rows:[],po:[],mat:[],div:[],bppbs:[],seq:{}};save();ui.msg=null;render();});}
