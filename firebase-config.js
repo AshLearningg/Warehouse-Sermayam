@@ -6,5 +6,7 @@ const firebaseConfig = {
   storageBucket: "warehouse-sermayam.firebasestorage.app",
   messagingSenderId: "63949914584",
   appId: "1:63949914584:web:93ead85004cd6afbf032ad",
-  measurementId: "G-RJYHHKYH4S"
+  measurementId: "G-RJYHHKYH4S",
+  databaseURL: "https://warehouse-sermayam-default-rtdb.asia-southeast1.firebasedatabase.app",
+  dbPath: "wms_sermayam_v6_5"
 };
