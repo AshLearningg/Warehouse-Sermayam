@@ -716,4 +716,5 @@ app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if
 });
 S=load();
 render();
-fbStartSync();
+firebase.auth().signInAnonymously().then(function(){ fbStartSync(); })
+  .catch(function(e){ console.error('Login anonim gagal:', e); });
