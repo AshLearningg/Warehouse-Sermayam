@@ -114,7 +114,11 @@ function fbInit(){
 var _fbRef=null,_fbApplying=false,_fbTimer=null;
 function fbSaveNow(){
   if(!_fbRef||_fbApplying)return;
-  try{_fbRef.set(JSON.parse(JSON.stringify(S)));}catch(e){}
+  try{
+    _fbRef.set(JSON.parse(JSON.stringify(S))).catch(function(e){
+      console.error('Gagal simpan ke cloud:', e);
+    });
+  }catch(e){ console.error('Gagal menyiapkan data:', e); }
 }
 function fbPush(){
   if(!_fbRef||_fbApplying)return;
