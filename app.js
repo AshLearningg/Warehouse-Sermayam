@@ -127,7 +127,7 @@ function fbInit(){
 }
 var _fbRef=null,_fbApplying=false,_fbTimer=null;
 function fbSaveNow(){
-  if(!_fbRef||_fbApplying)return;
+  if(!_fbRef||_fbApplying||RO())return;
   try{
     _fbRef.set(JSON.parse(JSON.stringify(S))).catch(function(e){
       console.error('Gagal simpan ke cloud:', e);
@@ -135,7 +135,7 @@ function fbSaveNow(){
   }catch(e){ console.error('Gagal menyiapkan data:', e); }
 }
 function fbPush(){
-  if(!_fbRef||_fbApplying)return;
+  if(!_fbRef||_fbApplying||RO())return;
   clearTimeout(_fbTimer);
   _fbTimer=setTimeout(fbSaveNow,250);
 }
@@ -153,9 +153,13 @@ function applyRemoteSnapshot(val){
   if(_stokAwalChanged||needPush){_stokAwalChanged=false;fbPush();}
   return true;
 }
+var _syncOn=false;
+function fbStopSync(){if(_fbRef){try{_fbRef.off();}catch(e){}}_fbRef=null;_syncOn=false;}
 function fbStartSync(){
+  if(_syncOn)return;
   _fbRef=fbInit();
   if(!_fbRef)return;
+  _syncOn=true;
   _fbRef.once('value',function(snap){
     var val=snap.val();
     if(val&&typeof val==='object'){applyRemoteSnapshot(val);}
@@ -647,14 +651,75 @@ function vFollow(){var min=+ui.fu||0,items=pendingRows(min),gs=groupBy(items,fun
 
 /* ---------- render & event ---------- */
 var NAV=[['datang','Kedatangan'],['po','PR & PO'],['stok','Stock Material'],['mat','Database Material'],['ambil','Data Pengeluaran (SJK)'],['follow','Follow Up'],['div','Database Divisi']];
+/* ---------- akun & hak akses ---------- */
+var AUTH={on:false,user:null,editor:false,listed:false,ready:false,err:'',busy:false,list:[]};
+function authEval(){AUTH.editor=!!(AUTH.user&&AUTH.listed&&AUTH.user.emailVerified);}
+function RO(){return AUTH.on&&!AUTH.editor;}
+function encMail(e){return T(e).toLowerCase().replace(/\./g,',');}
+function authMsg(e){var c=(e&&e.code)||'';
+  return ({'auth/invalid-credential':'Email atau password salah.','auth/wrong-password':'Email atau password salah.','auth/user-not-found':'Email belum terdaftar. Klik "Daftar akun baru".','auth/email-already-in-use':'Email ini sudah punya akun. Klik "Masuk".','auth/weak-password':'Password minimal 6 karakter.','auth/invalid-email':'Format email tidak valid.','auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.','auth/network-request-failed':'Tidak ada koneksi internet.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase (Authentication > Sign-in method).'})[c]||('Gagal: '+(c||(e&&e.message)||'tidak diketahui'));}
+function vLogin(){
+  return '<div style="max-width:380px;margin:12vh auto 0"><div class="panel"><h1 style="margin-bottom:2px">'+APP+'</h1><p class="hint" style="margin:0 0 14px">'+esc(S.settings.company)+'. Masuk dengan email dan password. Hanya email yang didaftarkan sebagai editor yang bisa mengubah data; akun lain hanya bisa melihat.</p>'+
+   (AUTH.err?'<div class="msg err">'+esc(AUTH.err)+'</div>':'')+
+   '<label style="font-size:12px;color:var(--muted)">Email</label><input id="lg-email" type="email" autocomplete="username" style="width:100%;margin-bottom:10px">'+
+   '<label style="font-size:12px;color:var(--muted)">Password</label><input id="lg-pw" type="password" autocomplete="current-password" style="width:100%;margin-bottom:14px">'+
+   '<div class="l"><button class="btn" data-act="login"'+(AUTH.busy?' disabled':'')+'>Masuk</button><button class="btn sec" data-act="signup"'+(AUTH.busy?' disabled':'')+'>Daftar akun baru</button></div>'+
+   '<p style="margin:12px 0 0"><a href="#" data-act="pwreset" style="font-size:12px">Lupa password</a></p></div></div>';}
+function authBar(){if(!AUTH.on||!AUTH.user)return '';
+  return '<small>'+esc(AUTH.user.email)+' · '+(AUTH.editor?pl('Editor','ok'):pl('Hanya lihat','t3'))+' <button class="btn sm sec" data-act="logout">Keluar</button></small>';}
+function vAkses(){
+  var me=T(AUTH.user&&AUTH.user.email).toLowerCase();
+  return msgHTML()+'<div class="panel"><h2>Akses Editor</h2><p class="hint" style="margin-top:0">Hanya email di daftar ini yang bisa menambah, mengubah, dan menghapus data. Orang lain tetap bisa masuk, tetapi hanya melihat. Orang yang akan jadi editor harus lebih dulu membuat akun (Daftar akun baru di halaman masuk) dengan email yang sama.</p>'+
+   '<div class="l" style="margin-bottom:12px"><input id="ed-new" type="email" placeholder="email@perusahaan.com" style="width:280px"><button class="btn" data-act="edadd">Tambah editor</button></div>'+
+   '<div class="scroll"><table><thead><tr><th>Email editor</th><th></th></tr></thead><tbody>'+
+   (AUTH.list.length?AUTH.list.slice().sort().map(function(e){return '<tr><td>'+esc(e)+(e===me?' '+pl('Anda','info'):'')+'</td><td class="act">'+(e===me?'':'<button class="btn sm danger" data-act="eddel" data-v="'+esc(e)+'">Hapus</button>')+'</td></tr>';}).join(''):'<tr><td colspan="2" class="empty">Belum ada editor.</td></tr>')+'</tbody></table></div></div>';}
+function authStart(){
+  if(!(window.firebase&&window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.databaseURL)){AUTH.on=false;AUTH.editor=true;AUTH.ready=true;render();return;}
+  AUTH.on=true;render();
+  try{if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);}catch(e){}
+  var edRef=null;
+  firebase.auth().onAuthStateChanged(function(user){
+    if(edRef){try{edRef.off();}catch(e){}edRef=null;}
+    AUTH.user=user||null;AUTH.busy=false;
+    if(!user){AUTH.editor=false;AUTH.list=[];AUTH.ready=true;fbStopSync();render();return;}
+    AUTH.ready=false;
+    edRef=firebase.database().ref('editors');
+    edRef.on('value',function(snap){
+      var v=snap.val()||{},was=AUTH.editor;
+      AUTH.list=Object.keys(v).filter(function(k){return v[k]===true;}).map(function(k){return k.replace(/,/g,'.');});
+      AUTH.listed=v[encMail(user.email)]===true;authEval();
+      var first=!AUTH.ready;AUTH.ready=true;fbStartSync();
+      if(first||was!==AUTH.editor||ui.view==='akses'){if(!AUTH.editor&&ui.view==='akses')ui.view='datang';render();}
+    },function(err){AUTH.editor=false;AUTH.ready=true;fbStartSync();render();});
+  });}
+function doAuth(kind){
+  var em=T((document.getElementById('lg-email')||{}).value),pw=(document.getElementById('lg-pw')||{}).value||'';
+  if(!em){AUTH.err='Isi email.';render();return;}
+  if(kind!=='reset'&&!pw){AUTH.err='Isi password.';render();return;}
+  AUTH.err='';AUTH.busy=true;var a=firebase.auth(),p;
+  if(kind==='login')p=a.signInWithEmailAndPassword(em,pw);
+  else if(kind==='signup')p=a.createUserWithEmailAndPassword(em,pw).then(function(c){return c.user.sendEmailVerification().catch(function(){});});
+  else p=a.sendPasswordResetEmail(em).then(function(){AUTH.err='Link reset password sudah dikirim ke '+em+'.';});
+  p.then(function(){AUTH.busy=false;},function(e){AUTH.busy=false;AUTH.err=authMsg(e);render();var x=document.getElementById('lg-email');if(x)x.value=em;});}
+function lockUI(){var app=document.getElementById('app'),keep={q:1,sq:1,sf:1,flt:1,ptflt:1,grsel:1,grtgl:1,fusel:1},mut={add:1,dup:1,del:1,newdtg:1,newbppb:1,submitdtg:1,submitbppb:1,issue:1,cancelbppb:1,reset:1,medit:1,msave:1,addline:1,delline:1};
+  app.querySelectorAll('input,select,textarea').forEach(function(el){if(!keep[el.id])el.disabled=true;});
+  app.querySelectorAll('[data-act]').forEach(function(b){if(mut[b.dataset.act])b.style.display='none';});
+  app.querySelectorAll('label.btn[for^="up-"]').forEach(function(l){l.style.display='none';});}
 function render(){
+  var app=document.getElementById('app');
+  if(AUTH.on&&!AUTH.ready){app.innerHTML='<p class="hint" style="margin:20vh 0;text-align:center">Memuat…</p>';return;}
+  if(AUTH.on&&!AUTH.user){app.innerHTML=vLogin();return;}
+  render0();
+  if(RO()&&!ui.doc&&!ui.wa)lockUI();}
+function render0(){
   var app=document.getElementById('app'),main;
   if(ui.doc)main=vDoc();
   else if(ui.wa)main=vWa();
   else if(ui.form)main=ui.form.t==='dtg'?vFormDtg():vFormBppb();
-  else main=({datang:vGrid,po:vGrid,mat:vGrid,div:vGrid,stok:vStok,ambil:vAmbil,follow:vFollow})[ui.view]();
-  var head=(ui.doc||ui.wa)?'':'<div class="top noprint"><h1>'+APP+'</h1><small>'+esc(S.settings.company)+'</small></div>'+
-   '<nav class="noprint">'+NAV.map(function(n){return '<button data-act="nav" data-v="'+n[0]+'" class="'+(ui.view===n[0]?'on':'')+'">'+n[1]+'</button>';}).join('')+'</nav>'+
+  else main=({datang:vGrid,po:vGrid,mat:vGrid,div:vGrid,stok:vStok,ambil:vAmbil,follow:vFollow,akses:vAkses})[ui.view]();
+  var head=(ui.doc||ui.wa)?'':'<div class="top noprint"><h1>'+APP+'</h1><small>'+esc(S.settings.company)+'</small>'+authBar()+'</div>'+
+   '<nav class="noprint">'+NAV.concat(AUTH.on&&AUTH.editor?[['akses','Akses Editor']]:[]).map(function(n){return '<button data-act="nav" data-v="'+n[0]+'" class="'+(ui.view===n[0]?'on':'')+'">'+n[1]+'</button>';}).join('')+'</nav>'+
+   (RO()?'<div class="notice noprint"><span>'+(!AUTH.user.emailVerified?'Email <b>'+esc(AUTH.user.email)+'</b> belum diverifikasi. Buka inbox, klik link verifikasi dari Firebase, lalu tekan "Saya sudah verifikasi". Selama belum, data hanya bisa dilihat.':'Anda masuk sebagai <b>'+esc(AUTH.user.email)+'</b>, email ini belum terdaftar sebagai editor, jadi data hanya bisa dilihat. Hubungi admin untuk didaftarkan.')+'</span>'+(!AUTH.user.emailVerified?'<button class="btn sm" data-act="verchk">Saya sudah verifikasi</button> <button class="btn sm sec" data-act="verresend">Kirim ulang email</button>':'')+'</div>':'')+
    (S.sample&&!ui.form?'<div class="notice noprint"><span>Berisi data awal dari Monitoring Kedatangan dan beberapa contoh material (baris bertanda CONTOH). Kosongkan untuk mulai baru.</span><button class="btn sm sec" data-act="reset">Kosongkan semua data</button></div>':'');
   app.innerHTML=head+main;
   if(ui.doc)return;
@@ -695,22 +760,32 @@ app.addEventListener('change',function(e){var t=e.target;
       if(ui.form.t==='dtg'){var nm=nameFor(rc);if(nm&&!T(l.name)){l.name=nm;var ni=document.querySelector('[data-fl="'+i+'"][data-ff="name"]');if(ni)ni.value=nm;}refreshDtgLine(i);}
       else refreshBppbLine(i);return;}}
   if(t.dataset&&t.dataset.f&&t.closest('#tb'))gridInput(t);});
-app.addEventListener('paste',function(e){var t=e.target;if(!t.dataset)return;
+app.addEventListener('paste',function(e){var t=e.target;if(!t.dataset||RO())return;
   var txt=(e.clipboardData||window.clipboardData).getData('text');if(!txt)return;
   var multi=/[\t\r\n]/.test(txt.replace(/[\r\n]+$/,''));
   if(t.dataset.fl!==undefined&&ui.form){if(!multi)return;e.preventDefault();formLinePaste(t,txt);return;}
   if(!t.dataset.f||!t.closest||!t.closest('#tb'))return;
   if(!multi&&t.type!=='date')return;
   e.preventDefault();doPaste(t,txt);});
-app.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target,tr=t.closest&&t.closest('tr');if(!tr)return;
+app.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id&&e.target.id.indexOf('lg-')===0){doAuth('login');return;}if(e.key!=='Enter')return;var t=e.target,tr=t.closest&&t.closest('tr');if(!tr)return;
   var sel=t.dataset.f&&t.closest('#tb')?'[data-f="'+t.dataset.f+'"]':(t.dataset.fl!==undefined?'[data-ff="'+t.dataset.ff+'"]':null);if(!sel)return;
   var nx=tr.nextElementSibling;if(nx){var n=nx.querySelector(sel);if(n){e.preventDefault();n.focus();if(n.select)n.select();}}});
 app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,id=b.dataset.id,cfg=CFG[ui.view];
-  if(a==='nav'){ui.editMat=null;ui.view=b.dataset.v;ui.doc=null;ui.wa=null;ui.form=null;ui.msg=null;render();window.scrollTo(0,0);}
+  if(a==='nav'){ui.msg=null;ui.editMat=null;ui.view=b.dataset.v;ui.doc=null;ui.wa=null;ui.form=null;ui.msg=null;render();window.scrollTo(0,0);}
   else if(a==='medit'){ui.editMat=id;render();var pe=document.getElementById('medit');if(pe)pe.scrollIntoView({block:'center'});}
   else if(a==='mcancel'){ui.editMat=null;render();}
   else if(a==='msave'){var mt=S.mat.find(function(x){return x.id===id;});if(mt){document.querySelectorAll('#medit [data-ef]').forEach(function(el){mt[el.dataset.ef]=el.value.trim();});
     save();ui.editMat=null;ui.msg={t:'ok',x:'Material "'+T(mt.name)+'" diperbarui.'};render();}}
+  else if(a==='login'){doAuth('login');}
+  else if(a==='signup'){doAuth('signup');}
+  else if(a==='pwreset'){e.preventDefault();doAuth('reset');}
+  else if(a==='logout'){firebase.auth().signOut();}
+  else if(a==='verchk'){var cu=firebase.auth().currentUser;if(cu)cu.reload().then(function(){return cu.getIdToken(true);}).then(function(){AUTH.user=cu;authEval();render();});}
+  else if(a==='verresend'){var cu2=firebase.auth().currentUser;if(cu2)cu2.sendEmailVerification().then(function(){ui.msg={t:'ok',x:'Email verifikasi dikirim ulang.'};render();},function(){ui.msg={t:'err',x:'Gagal mengirim. Coba lagi nanti.'};render();});}
+  else if(a==='edadd'){var ne=T(document.getElementById('ed-new').value).toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ne)){ui.msg={t:'err',x:'Format email tidak valid.'};render();}
+    else firebase.database().ref('editors/'+encMail(ne)).set(true).then(function(){ui.msg={t:'ok',x:ne+' ditambahkan sebagai editor.'};render();},function(){ui.msg={t:'err',x:'Gagal menambah. Hanya editor yang bisa mengubah daftar ini.'};render();});}
+  else if(a==='eddel'){var de=b.dataset.v;arm(b,'Hapus',function(){firebase.database().ref('editors/'+encMail(de)).remove().then(function(){ui.msg={t:'ok',x:de+' dihapus dari editor.'};render();});});}
   else if(a==='closedoc'){ui.doc=null;render();}
   else if(a==='pdfdoc'){downloadDocPdf();}
   else if(a==='reset'){arm(b,'Kosongkan semua data',function(){S={sample:false,settings:S.settings,rows:[],po:[],mat:[],div:[],bppbs:[],seq:{}};save();ui.msg=null;render();});}
@@ -749,10 +824,4 @@ app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if
   else if(a==='doc'){ui.doc={t:b.dataset.t,id:id};render();window.scrollTo(0,0);}
 });
 S=load();
-render();
-if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);
-firebase.auth().signInAnonymously().then(function(){
-  fbStartSync();
-}).catch(function(e){
-  console.error('Login anonim gagal:', e);
-});
+authStart();

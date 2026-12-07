@@ -1,8 +1,14 @@
 {
   "rules": {
+    "editors": {
+      ".read": "auth != null",
+      "$email": {
+        ".write": "auth != null && auth.token.email_verified === true && root.child('editors').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true"
+      }
+    },
     "wms_sermayam_v6_5": {
       ".read": "auth != null",
-      ".write": "auth != null",
+      ".write": "auth != null && auth.token.email_verified === true && root.child('editors').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true",
       ".indexOn": ["sample"]
     }
   }
