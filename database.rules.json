@@ -1,8 +1,8 @@
 {
   "rules": {
-    ".read": true,
-    ".write": true,
     "wms_sermayam_v6_5": {
+      ".read": "auth != null",
+      ".write": "auth != null",
       ".indexOn": ["sample"]
     }
   }
