@@ -9,3 +9,5 @@ window.FIREBASE_CONFIG = {
   databaseURL: "https://warehouse-sermayam-default-rtdb.asia-southeast1.firebasedatabase.app",
   dbPath: "wms_sermayam_v6_5"
 };
+
+if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
