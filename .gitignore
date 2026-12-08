@@ -1,0 +1,4 @@
+seed-data*.json
+gudang-sermayam-*.json
+*.log
+node_modules/

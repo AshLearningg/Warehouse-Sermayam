@@ -1,10 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /wms_sermayam/{docId} {
-      allow read, write: if request.auth != null;
+
+    function hasProfile() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
-    match /{document=**} {
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Profil dan peran pengguna: admin | editor | viewer
+    match /users/{uid} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == uid || (hasProfile() && role() == 'admin'));
+      allow write: if hasProfile() && role() == 'admin';
+    }
+
+    // Data aplikasi (master, cfg, stock, income, bppb, det)
+    match /tbl/{name} {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && role() in ['admin', 'editor'];
+    }
+
+    match /{other=**} {
       allow read, write: if false;
     }
   }
