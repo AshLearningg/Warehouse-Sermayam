@@ -131,6 +131,7 @@ function fbSaveNow(){
   try{
     _fbRef.set(JSON.parse(JSON.stringify(S))).catch(function(e){
       console.error('Gagal simpan ke cloud:', e);
+      try{ui.msg={t:'err',x:'Perubahan belum tersimpan ke cloud. Pastikan akun Anda terdaftar sebagai editor dan email sudah diverifikasi.'};render();}catch(_){}
     });
   }catch(e){ console.error('Gagal menyiapkan data:', e); }
 }
@@ -652,7 +653,7 @@ function vFollow(){var min=+ui.fu||0,items=pendingRows(min),gs=groupBy(items,fun
 /* ---------- render & event ---------- */
 var NAV=[['datang','Kedatangan'],['po','PR & PO'],['stok','Stock Material'],['mat','Database Material'],['ambil','Data Pengeluaran (SJK)'],['follow','Follow Up'],['div','Database Divisi']];
 /* ---------- akun & hak akses ---------- */
-var AUTH={on:false,user:null,editor:false,listed:false,ready:false,err:'',busy:false,list:[]};
+var AUTH={on:false,user:null,editor:false,listed:false,ready:false,err:'',busy:false,list:[],users:{}};
 /* admin tetap: selalu editor dan bisa mengatur daftar editor (harus sama dengan aturan di database.rules.json) */
 var ADMINS=['achmadsafii.gpa@gmail.com'];
 function isAdmin(e){return ADMINS.indexOf(T(e).toLowerCase())>=0;}
@@ -670,12 +671,30 @@ function vLogin(){
    '<p style="margin:12px 0 0"><a href="#" data-act="pwreset" style="font-size:12px">Lupa password</a></p></div></div>';}
 function authBar(){if(!AUTH.on||!AUTH.user)return '';
   return '<small>'+esc(AUTH.user.email)+' · '+(AUTH.editor?pl('Editor','ok'):pl('Hanya lihat','t3'))+' <button class="btn sm sec" data-act="logout">Keluar</button></small>';}
+var _usersOn=false;
+function watchUsers(){
+  if(_usersOn)return; _usersOn=true;
+  firebase.database().ref('users').on('value',function(snap){
+    AUTH.users=snap.val()||{};
+    if(ui.view==='akses')render();
+  });
+}
+function emailOfUid(u){return (AUTH.users&&AUTH.users[u]&&AUTH.users[u].email)||u;}
 function vAkses(){
-  var me=T(AUTH.user&&AUTH.user.email).toLowerCase();
-  return msgHTML()+'<div class="panel"><h2>Akses Editor</h2><p class="hint" style="margin-top:0">Hanya email di daftar ini yang bisa menambah, mengubah, dan menghapus data. Orang lain tetap bisa masuk, tetapi hanya melihat. Orang yang akan jadi editor harus lebih dulu membuat akun (Daftar akun baru di halaman masuk) dengan email yang sama.</p>'+
-   '<div class="l" style="margin-bottom:12px"><input id="ed-new" type="email" placeholder="email@perusahaan.com" style="width:280px"><button class="btn" data-act="edadd">Tambah editor</button></div>'+
-   '<div class="scroll"><table><thead><tr><th>Email editor</th><th></th></tr></thead><tbody>'+
-   (AUTH.list.length?AUTH.list.slice().sort().map(function(e){return '<tr><td>'+esc(e)+(isAdmin(e)?' '+pl('Admin','t2'):'')+(e===me?' '+pl('Anda','info'):'')+'</td><td class="act">'+(e===me||isAdmin(e)?'':'<button class="btn sm danger" data-act="eddel" data-v="'+esc(e)+'">Hapus</button>')+'</td></tr>';}).join(''):'<tr><td colspan="2" class="empty">Belum ada editor.</td></tr>')+'</tbody></table></div></div>';}
+  var me=T(AUTH.user&&AUTH.user.uid);
+  var users=AUTH.users||{};
+  var rows=Object.keys(users).map(function(uid){return {uid:uid,email:users[uid].email||'-'};});
+  rows.sort(function(a,b){return a.email<b.email?-1:(a.email>b.email?1:0);});
+  var body=rows.length?rows.map(function(r){
+    var ed=AUTH.list.indexOf(r.uid)>=0, adm=isAdmin(r.email);
+    var act=(adm||r.uid===me)?'':(ed
+      ?'<button class="btn sm danger" data-act="eddel" data-v="'+esc(r.uid)+'">Cabut editor</button>'
+      :'<button class="btn sm" data-act="edadd" data-v="'+esc(r.uid)+'">Jadikan editor</button>');
+    return '<tr><td>'+esc(r.email)+(adm?' '+pl('Admin','t2'):'')+(r.uid===me?' '+pl('Anda','info'):'')+(ed?' '+pl('Editor','ok'):'')+'</td><td class="act">'+act+'</td></tr>';
+  }).join(''):'<tr><td colspan="2" class="empty">Belum ada akun yang pernah masuk.</td></tr>';
+  return msgHTML()+'<div class="panel"><h2>Akses Editor</h2><p class="hint" style="margin-top:0">Hanya akun berstatus Editor yang bisa menambah, mengubah, dan menghapus data. Akun lain hanya bisa melihat. Akun muncul di daftar ini setelah pertama kali masuk. Editor juga harus sudah memverifikasi email.</p>'+
+   '<div class="scroll"><table><thead><tr><th>Akun</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
+}
 function authStart(){
   if(!(window.firebase&&window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.databaseURL)){AUTH.on=false;AUTH.editor=true;AUTH.ready=true;render();return;}
   AUTH.on=true;render();
@@ -686,11 +705,13 @@ function authStart(){
     AUTH.user=user||null;AUTH.busy=false;
     if(!user){AUTH.editor=false;AUTH.list=[];AUTH.ready=true;fbStopSync();render();return;}
     AUTH.ready=false;
+    firebase.database().ref('users/'+user.uid).set({email:T(user.email).toLowerCase()}).catch(function(){});
+    watchUsers();
     edRef=firebase.database().ref('editors');
     edRef.on('value',function(snap){
       var v=snap.val()||{},was=AUTH.editor;
-      AUTH.list=Object.keys(v).filter(function(k){return v[k]===true;}).map(function(k){return k.replace(/,/g,'.');});ADMINS.forEach(function(a){if(AUTH.list.indexOf(a)<0)AUTH.list.push(a);});
-      AUTH.listed=v[encMail(user.email)]===true||isAdmin(user.email);authEval();
+      AUTH.list=Object.keys(v).filter(function(k){return v[k]===true;});
+      AUTH.listed=v[user.uid]===true||isAdmin(user.email);authEval();
       var first=!AUTH.ready;AUTH.ready=true;fbStartSync();
       if(first||was!==AUTH.editor||ui.view==='akses'){if(!AUTH.editor&&ui.view==='akses')ui.view='datang';render();}
     },function(err){AUTH.editor=false;AUTH.ready=true;fbStartSync();render();});
@@ -785,10 +806,8 @@ app.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if
   else if(a==='logout'){firebase.auth().signOut();}
   else if(a==='verchk'){var cu=firebase.auth().currentUser;if(cu)cu.reload().then(function(){return cu.getIdToken(true);}).then(function(){AUTH.user=cu;authEval();render();});}
   else if(a==='verresend'){var cu2=firebase.auth().currentUser;if(cu2)cu2.sendEmailVerification().then(function(){ui.msg={t:'ok',x:'Email verifikasi dikirim ulang.'};render();},function(){ui.msg={t:'err',x:'Gagal mengirim. Coba lagi nanti.'};render();});}
-  else if(a==='edadd'){var ne=T(document.getElementById('ed-new').value).toLowerCase();
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ne)){ui.msg={t:'err',x:'Format email tidak valid.'};render();}
-    else firebase.database().ref('editors/'+encMail(ne)).set(true).then(function(){ui.msg={t:'ok',x:ne+' ditambahkan sebagai editor.'};render();},function(){ui.msg={t:'err',x:'Gagal menambah. Hanya editor yang bisa mengubah daftar ini.'};render();});}
-  else if(a==='eddel'){var de=b.dataset.v;arm(b,'Hapus',function(){firebase.database().ref('editors/'+encMail(de)).remove().then(function(){ui.msg={t:'ok',x:de+' dihapus dari editor.'};render();});});}
+  else if(a==='edadd'){var nu=b.dataset.v;firebase.database().ref('editors/'+nu).set(true).then(function(){ui.msg={t:'ok',x:emailOfUid(nu)+' sekarang editor.'};render();},function(){ui.msg={t:'err',x:'Gagal. Hanya admin yang bisa mengubah daftar editor.'};render();});}
+  else if(a==='eddel'){var du=b.dataset.v;arm(b,'Cabut',function(){firebase.database().ref('editors/'+du).remove().then(function(){ui.msg={t:'ok',x:emailOfUid(du)+' bukan editor lagi.'};render();},function(){ui.msg={t:'err',x:'Gagal. Hanya admin yang bisa mengubah daftar editor.'};render();});});}
   else if(a==='closedoc'){ui.doc=null;render();}
   else if(a==='pdfdoc'){downloadDocPdf();}
   else if(a==='reset'){arm(b,'Kosongkan semua data',function(){S={sample:false,settings:S.settings,rows:[],po:[],mat:[],div:[],bppbs:[],seq:{}};save();ui.msg=null;render();});}
