@@ -196,7 +196,7 @@ tr.dtl>td{background:var(--line2);padding:10px 14px}
 const NAMES=['master','cfg','stock','income','bppb','det','sjk','loc'];
 const T={}; const ready={}; let fdb=null,fauth=null,AUTH='loading',ROLE=null,USER=null,unsubs=[],canWrite=false,loadNote='Memuat data…';
 const S={view:'dashg',f:{},selBPPB:null,modal:null,det:null,sel:{},gr:null,selSJ:null,exp:{},foto:null};
-const VIEWS=[['dashg','Dashboard Gudang','Gudang'],['income','Barang Datang','Penerimaan'],['noninv','Non Inventory','Penerimaan'],['sjk','Surat Jalan Keluar (SJK)','Penerimaan'],['bppb','Register SJK Inventory','Stok'],['print','Cetak SJK Inventory','Stok'],['gipend','SJK Belum GI','Stok'],['stock','Stok Material','Stok'],['master','Master Data','Data']];
+const VIEWS=[['dashg','Dashboard Gudang','Gudang'],['income','Barang Datang','Penerimaan'],['ginv','Barang Datang Inventory','Penerimaan'],['noninv','Non Inventory','Penerimaan'],['sjk','Surat Jalan Keluar (SJK)','Penerimaan'],['bppb','Register SJK Inventory','Stok'],['print','Cetak SJK Inventory','Stok'],['gipend','SJK Belum GI','Stok'],['stock','Stok Material','Stok'],['master','Master Data','Data']];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=n=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(n||0);
@@ -426,21 +426,22 @@ function itemCatalog(){const c=new Map();
   rows('stock').forEach(s=>c.set(String(s.kode),{nama:s.nama,sat:s.satuan||'',jenis:'INV'}));
   return c}
 const blankL=p=>({kode:'',nama:'',sat:'',jenis:'INV',qty:'',po:p?p.po:'',divisi:p?p.divisi:'',pr:p?p.pr:''});
-function openGR(doNo){
-  let h={do:'',tanggal:today(),gr:'',penerima:'',ket:''},ls=[blankL(),blankL(),blankL()],edit=null;
+function openGR(doNo,inv){
+  let h={do:'',tanggal:today(),gr:'',gt:'',to:'',ti:'',penerima:'',ket:''},ls=[blankL(),blankL(),blankL()],edit=null;
   if(doNo!=null){
     const old=rows('income').filter(x=>String(x.do||'')===doNo);
     if(old.some(x=>x.taken)){toast('DO ini sudah ada barang yang diambil. Batalkan surat jalannya dulu.');return}
+    if(inv&&old.some(x=>x.jenis==='NON')){toast('DO ini berisi non inventory. Ubah lewat menu Barang Datang.');return}
     const f=old[0]||{},sb={};rows('stock').forEach(s=>sb[String(s.kode)]=s);
-    h={do:doNo,tanggal:f.tanggal||today(),gr:f.gr||'',penerima:f.penerima||'',ket:f.ket||''};
+    h={do:doNo,tanggal:f.tanggal||today(),gr:f.gr||'',gt:f.gt||'',to:f.to||'',ti:f.ti||'',penerima:f.penerima||'',ket:f.ket||''};
     ls=old.map(x=>{const s=sb[String(x.kode)]||{};return {kode:String(x.kode),nama:x.nama||s.nama||'',sat:x.sat||s.satuan||'',jenis:x.jenis||'INV',qty:x.qty,po:x.po||'',divisi:x.divisi||'',pr:x.pr||''}});
     edit=doNo}
-  S.gr={h,lines:ls,edit,err:[]};renderGR()}
+  S.gr={h,lines:ls,edit,err:[],inv:!!inv};renderGR()}
 function grLineHTML(i,l){return `<tr id="gl_${i}"><td class="num">${i+1}</td>
  <td><input data-gl="${i}.kode" list="dl_gitem" value="${esc(l.kode)}" style="min-width:130px" placeholder="Kode / nama" autocomplete="off" aria-label="Kode barang"></td>
  <td><input id="gl_${i}_nama" data-gl="${i}.nama" value="${esc(l.nama)}" style="min-width:210px" aria-label="Nama barang"></td>
  <td><input id="gl_${i}_sat" data-gl="${i}.sat" value="${esc(l.sat)}" style="min-width:64px;width:70px" aria-label="Satuan"></td>
- <td><select id="gl_${i}_jenis" data-gl="${i}.jenis" aria-label="Jenis">${opt(JENIS,l.jenis)}</select></td>
+ <td><select id="gl_${i}_jenis" data-gl="${i}.jenis" aria-label="Jenis">${opt(S.gr&&S.gr.inv?JENIS.filter(x=>x.v==='INV'):JENIS,l.jenis)}</select></td>
  <td><input data-gl="${i}.qty" type="number" step="any" min="0" value="${esc(l.qty)}" style="min-width:80px;text-align:right" aria-label="Jumlah"></td>
  <td><input data-gl="${i}.po" value="${esc(l.po)}" style="min-width:140px" aria-label="No. PO"></td>
  <td><select id="gl_${i}_divisi" data-gl="${i}.divisi" aria-label="Divisi">${opt(divNames(),l.divisi,'Divisi')}</select></td>
@@ -450,8 +451,8 @@ function renderGR(){
   const g=S.gr,h=g.h,L=document.getElementById('layer');
   const hf=(k,l,t,extra)=>`<div class="fld"><label for="gh_${k}">${l}</label><input id="gh_${k}" data-gh="${k}" type="${t||'text'}" value="${esc(h[k])}" ${extra||''} autocomplete="off"></div>`;
   const cat=itemCatalog();
-  L.innerHTML=`<div class="modalbg"><div class="modal wide" style="width:min(1240px,100%)" role="dialog" aria-label="Barang datang per DO"><h3>${g.edit!=null?'Ubah':'Catat'} barang datang per DO</h3>
-  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${hf('do','No. DO *')}${hf('tanggal','Tanggal datang *','date')}${hf('gr','No. GR')}${hf('penerima','Penerima','text','list="dl_gpen"')}${hf('ket','Keterangan')}</div>
+  L.innerHTML=`<div class="modalbg"><div class="modal wide" style="width:min(1240px,100%)" role="dialog" aria-label="Barang datang per DO"><h3>${g.inv?(g.edit!=null?'Ubah':'Catat')+' barang datang inventory':(g.edit!=null?'Ubah':'Catat')+' barang datang per DO'}</h3>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${hf('do','No. DO *')}${hf('tanggal','Tanggal datang *','date')}${hf('gr','No. GR')}${g.inv?hf('gt','No. GT')+hf('to','No. TO')+hf('ti','No. TI'):''}${hf('penerima','Penerima','text','list="dl_gpen"')}${hf('ket','Keterangan')}</div>
   <datalist id="dl_gitem">${[...cat.entries()].map(([k,x])=>`<option value="${esc(k)}">${esc(x.nama)}</option>`).join('')}</datalist>
   <datalist id="dl_gpr">${prList().map(p=>`<option value="${esc(p.nama)}">${esc(p.divisi||'')}</option>`).join('')}</datalist>
   <datalist id="dl_gpen">${(M().gudang||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
@@ -497,10 +498,11 @@ function grSave(){
   ls.forEach(l=>{const n='Baris '+(g.lines.indexOf(l)+1)+': ';
     if(!tr_(l.kode))e.push(n+'kode barang kosong.');if(!tr_(l.nama))e.push(n+'nama barang kosong.');
     if(!(+l.qty>0))e.push(n+'jumlah harus lebih dari 0.');
+    if(g.inv&&l.jenis==='NON')e.push(n+'ini barang non inventory. Catat lewat menu Barang Datang.');
     if(l.jenis==='NON'&&!tr_(l.divisi))e.push(n+'divisi wajib diisi untuk barang non inventory.')});
   if(e.length){g.err=e;renderGR();return}
   const nw=ls.map(l=>({id:uid(),do:doNo,tanggal:h.tanggal,gr:tr_(h.gr),penerima:tr_(h.penerima),ket:tr_(h.ket),kode:tr_(l.kode),nama:tr_(l.nama),sat:tr_(l.sat)||'PCS',
-    jenis:l.jenis==='NON'?'NON':'INV',qty:+l.qty,po:tr_(l.po),divisi:tr_(l.divisi),pr:tr_(l.pr),taken:false}));
+    jenis:l.jenis==='NON'?'NON':'INV',qty:+l.qty,po:tr_(l.po),divisi:tr_(l.divisi),pr:tr_(l.pr),gt:tr_(h.gt),to:tr_(h.to),ti:tr_(h.ti),taken:false}));
   const keep=g.edit==null?rows('income'):rows('income').filter(x=>String(x.do||'')!==g.edit);
   const have=new Set(rows('stock').map(s=>String(s.kode))),stub=[];
   nw.forEach(x=>{if(x.jenis==='INV'&&!have.has(x.kode)){have.add(x.kode);stub.push({kode:x.kode,yon:x.kode,acc:'',nama:x.nama,satuan:x.sat,kategori:'',grup:'',guna:'',store:'',bin:'',awal:0,min:'',max:''})}});
@@ -514,6 +516,32 @@ function delGR(doNo){
   const old=rows('income').filter(x=>String(x.do||'')===doNo);
   if(old.some(x=>x.taken)){toast('DO ini sudah ada barang yang diambil. Batalkan surat jalannya dulu.');return}
   confirmBox(`Hapus DO ${doNo||'(tanpa DO)'} beserta ${old.length} barangnya? Barang inventory akan mengurangi stok kembali.`,()=>saveRows('income',rows('income').filter(x=>String(x.do||'')!==doNo)))}
+
+/* ---------- barang datang inventory: dokumen GR, GT, TO, TI per DO ---------- */
+function openDocs(doNo){
+  const old=rows('income').filter(x=>String(x.do||'')===doNo&&(x.jenis||'INV')==='INV');
+  if(!old.length){toast('Tidak ada barang inventory di DO ini');return}
+  const f=old[0];
+  openForm('Dokumen DO '+doNo,[{k:'gr',l:'No. GR'},{k:'gt',l:'No. GT'},{k:'to',l:'No. TO'},{k:'ti',l:'No. TI'}],
+    {gr:f.gr||'',gt:f.gt||'',to:f.to||'',ti:f.ti||''},o=>{
+      const d={gr:tr_(o.gr),gt:tr_(o.gt),to:tr_(o.to),ti:tr_(o.ti)};
+      saveRows('income',rows('income').map(x=>String(x.do||'')===doNo&&(x.jenis||'INV')==='INV'?{...x,...d}:x));
+      toast('Dokumen DO '+doNo+' disimpan untuk '+old.length+' baris')},'Berlaku untuk semua baris inventory pada DO ini.')}
+function vGInv(){
+  const q=lc(fv('q')),sb={};rows('stock').forEach(s=>sb[String(s.kode)]=s);
+  const g=new Map();rows('income').filter(x=>(x.jenis||'INV')==='INV').forEach(x=>{const k=String(x.do||'');if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
+  const groups=[...g.entries()].map(([d,ls])=>({d,ls,t:ls[0].tanggal||''}))
+    .filter(o=>!q||lc([o.d,...o.ls.map(x=>[x.kode,x.nama,x.po,x.gr,x.gt,x.to,x.ti].join(' '))].join(' ')).includes(q))
+    .sort((a,b)=>String(b.t).localeCompare(String(a.t)));
+  const belumGR=rows('income').filter(x=>(x.jenis||'INV')==='INV'&&!tr_(x.gr)).length;
+  const cell=v=>v?`<span class="mono">${esc(v)}</span>`:'<span style="color:var(--muted)">-</span>';
+  return head('Barang Datang Inventory','Penerimaan barang inventory per nomor DO. Masuk stok otomatis. Isi GR, GT, TO, TI dari dokumen DO.',W('addginv','+ Barang datang inventory','txn'))+`
+  <div class="kpis"><div class="card kpi"><div class="l">Jumlah DO</div><div class="v">${groups.length}</div><div class="s">sesuai filter</div></div><div class="card kpi"><div class="l">Baris belum ada GR</div><div class="v"${belumGR?' style="color:var(--warn)"':''}>${belumGR}</div><div class="s">seluruh data</div></div></div>
+  <div class="bar">${searchBox('q','Cari DO, kode, nama, GR, GT, TO, TI, PO…')}</div>
+  <div class="card tw"><table><thead><tr><th>Kode</th><th>Nama barang</th><th class="num">Qty</th><th>Sat.</th><th>No. GR</th><th>No. GT</th><th>No. TO</th><th>No. TI</th><th>No. PO</th><th>Divisi PR</th><th>Status</th></tr></thead><tbody>${
+   groups.map(o=>{const f=o.ls[0];
+    return `<tr><td colspan="11" style="background:var(--line2)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b class="mono">${esc(o.d||'(tanpa DO)')}</b><span>${fd(f.tanggal)}</span>${f.penerima?`<span>Penerima: ${esc(f.penerima)}</span>`:''}<span style="color:var(--muted)">${o.ls.length} baris</span><span class="spacer"></span>${can('txn')?`<button class="btn sm" data-act="docsginv" data-v="${esc(o.d)}">Dokumen GR/GT/TO/TI</button><button class="btn sm" data-act="editginv" data-v="${esc(o.d)}">Ubah DO</button><button class="btn sm del" data-act="delginv" data-v="${esc(o.d)}">Hapus</button>`:''}</div></td></tr>`+
+    o.ls.map(x=>{const s=sb[String(x.kode)]||{};return `<tr><td class="mono">${esc(x.kode)}</td><td>${esc(x.nama||s.nama||'')}</td><td class="num">${nf(x.qty)}</td><td>${esc(x.sat||s.satuan||'')}</td><td>${cell(x.gr)}</td><td>${cell(x.gt)}</td><td>${cell(x.to)}</td><td>${cell(x.ti)}</td><td class="mono">${esc(x.po||'')}</td><td>${esc(x.divisi||'')}</td><td>${pill('Masuk stok','p-ok')}</td></tr>`}).join('')}).join('')||'<tr><td colspan="11" class="empty">Belum ada barang datang inventory. Catat dengan “+ Barang datang inventory”.</td></tr>'}</tbody></table></div>`}
 
 /* ---------- pengambilan barang non inventory dan surat jalan ---------- */
 function sjFields(prs){return [
@@ -672,7 +700,7 @@ function renderIM(){
   st.forEach(s=>{byK[String(s.kode)]=s});
   const lines=m.lines.map((x,i)=>{const it=byK[String(x.item)];
     return `<div style="display:grid;grid-template-columns:1fr 120px 36px;gap:8px;align-items:end;margin-bottom:10px">`+
-     `<div class="fld"><label for="im_it_${i}">Barang ${i+1}</label><select id="im_it_${i}" data-line="${i}" data-f="item">${opt(list,String(x.item||''),'Pilih barang')}</select>${it?`<span class="hint">Stok ${nf(it.akhir)} ${esc(it.satuan||'')}${it.bin?' · lokasi '+esc(it.bin):''}</span>`:''}</div>`+
+     `<div class="fld"><label for="im_it_${i}">Barang ${i+1}</label><select id="im_it_${i}" data-line="${i}" data-f="item">${opt(list,String(x.item||''),'Pilih barang')}</select><span class="hint" id="im_hint_${i}">${it?`Stok ${nf(it.akhir)} ${esc(it.satuan||'')}${it.bin?' · lokasi '+esc(it.bin):''}`:''}</span></div>`+
      `<div class="fld"><label for="im_q_${i}">Jumlah</label><input id="im_q_${i}" type="number" step="any" min="0" data-line="${i}" data-f="qty" value="${esc(x.qty??'')}"></div>`+
      `<div>${m.lines.length>1?`<button type="button" class="btn sm del" data-act="imdel" data-v="${i}" aria-label="Hapus baris ${i+1}">×</button>`:''}</div></div>`}).join('');
   const err=m.err?`<div class="banner" role="alert" style="margin-bottom:10px">${m.err}</div>`:'';
@@ -700,7 +728,10 @@ function saveIM(){
     next=i>=0?next.map((x,k)=>k===i?{...x,qty:(+x.qty||0)+a.q}:x):[...next,{bppb:m.nomor,item:a.it.kode,qty:a.q}]});
   S.im=null;document.getElementById('layer').innerHTML='';
   saveRows('det',next);toast(Object.keys(agg).length+' barang ditambahkan')}
-document.addEventListener('change',e=>{const t=e.target;if(S.im&&t&&t.dataset&&t.dataset.f==='item'){syncIM();renderIM()}});
+document.addEventListener('change',e=>{const t=e.target;if(!S.im||!t||!t.dataset||t.dataset.f!=='item')return;
+  const i=+t.dataset.line;if(S.im.lines[i])S.im.lines[i].item=t.value;
+  const hint=document.getElementById('im_hint_'+i),it=stockCalc().find(x=>String(x.kode)===String(t.value));
+  if(hint)hint.innerHTML=it?`Stok ${nf(it.akhir)} ${esc(it.satuan||'')}${it.bin?' · lokasi '+esc(it.bin):''}`:''});
 
 /* release, persetujuan, notifikasi WhatsApp */
 const REL={Draft:['Draft','p-mute'],Released:['Dirilis · menunggu persetujuan','p-info'],Approved:['Disetujui','p-ok'],Rejected:['Ditolak · stok dikembalikan','p-bad']};
@@ -970,7 +1001,7 @@ function vMaster(){
   <div class="card"><h2>Petugas gudang</h2><div class="in"><div class="chips">${(m.gudang||[]).map((x,i)=>`<span class="chip">${esc(x)}${can('master')?`<button aria-label="Hapus ${esc(x)}" data-act="mdel" data-k="gudang" data-v="${i}">×</button>`:''}</span>`).join('')||'<span style="color:var(--muted)">Kosong</span>'}</div>${can('master')?`<div class="addrow"><input id="ma_gudang" placeholder="Tambah…" data-enter="madd" data-k="gudang" aria-label="Tambah petugas gudang"><button class="btn" data-act="madd" data-k="gudang">Tambah</button></div>`:''}</div></div>
   <div class="card"><h2>Notifikasi BPPB (WhatsApp)</h2><div class="in"><div class="grid2">${cfgIn('waBPPB','WhatsApp tujuan untuk BPPB','08xxxxxxxxxx (kosong = pilih kontak atau grup saat kirim)')}${cfgIn('appUrl','Alamat aplikasi yang dicantumkan di pesan','https://username.github.io/nama-repo/')}${cfgIn('approvers','Batasi approve ke email tertentu (pisahkan koma; kosong = semua akun editor boleh)','manager@perusahaan.com, kepala.gudang@perusahaan.com')}</div></div></div>
   </div>`}
-const VF={dashg:vDashG,income:vIncome,noninv:vNon,sjk:vSJ,bppb:vBPPB,print:vPrint,gipend:vGiPend,stock:vStock,master:vMaster};
+const VF={dashg:vDashG,income:vIncome,ginv:vGInv,noninv:vNon,sjk:vSJ,bppb:vBPPB,print:vPrint,gipend:vGiPend,stock:vStock,master:vMaster};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const mAdd=k=>{const i=document.getElementById('ma_'+k);const x=i&&i.value.trim();if(!x)return;const m=clone(M());(m[k]=m[k]||[]).push(x);save('master',m)};
 const normM=()=>{const m=clone(M());m.divisi=divList().map(clone);m.pr=prList().map(clone);return m};
@@ -1020,7 +1051,7 @@ document.addEventListener('click',e=>{
    addbppb:addBPPB,editbppb:()=>editBPPB(v),delbppb:()=>delBPPB(v),openprint:()=>{S.selBPPB=v;S.view='print';render()},
    additem:()=>addItem(v),delitem:()=>saveRows('det',rows('det').filter((_,i)=>i!==+v)),
    rel:()=>relDoc(v),appr:()=>apprDoc(v,b.dataset.r),notif:()=>{const o=bppbBy(v);if(o)notifyBox(o)},
-   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),imadd:()=>{syncIM();S.im.lines.push({item:'',qty:''});renderIM()},imdel:()=>{syncIM();S.im.lines.splice(+v,1);renderIM()},imsave:()=>saveIM(),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
+   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),addginv:()=>openGR(null,true),editginv:()=>openGR(v,true),docsginv:()=>openDocs(v),delginv:()=>delGR(v),imadd:()=>{syncIM();S.im.lines.push({item:'',qty:''});renderIM()},imdel:()=>{syncIM();S.im.lines.splice(+v,1);renderIM()},imsave:()=>saveIM(),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
    madd:()=>mAdd(b.dataset.k),
    mdel:()=>{const k=b.dataset.k,m=normM();m[k].splice(+v,1);save('master',m)},
    adddiv:()=>{const n=document.getElementById('dv_n').value.trim();if(!n)return;const m=normM();if(m.divisi.some(d=>lc(d.nama)===lc(n))){toast('Divisi sudah ada');return}
