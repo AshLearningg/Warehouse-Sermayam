@@ -750,16 +750,26 @@ function addItem(nomor){
   const b=bppbBy(nomor);if(!b||!editable(b)){toast('BPPB yang sudah dirilis tidak bisa diubah');return}
   S.im={nomor,lines:[{item:'',qty:''}],err:''};renderIM();
   setTimeout(()=>{const f=document.getElementById('im_it_0');if(f)f.focus()},0)}
+function optsFor(sel,q){
+  const st=stockCalc(),t=lc(q||''),sv=String(sel||'');
+  let arr=st.filter(s=>!t||lc([s.kode,s.nama,s.bin,s.yon,s.acc].join(' ')).includes(t));
+  const total=arr.length;arr=arr.slice(0,300);
+  if(sv&&!arr.some(s=>String(s.kode)===sv)){const cur=st.find(s=>String(s.kode)===sv);if(cur)arr.unshift(cur)}
+  const list=arr.map(s=>({v:String(s.kode),l:s.nama+' · '+s.kode+(s.bin?' · '+s.bin:'')+' · stok '+nf(s.akhir)}));
+  let h=opt(list,sv,'Pilih barang');
+  if(!total)h+='<option value="" disabled>Tidak ada barang yang cocok</option>';
+  if(total>300)h+=`<option value="" disabled>…${total-300} lagi, ketik lebih spesifik</option>`;
+  return h}
 function syncIM(){const m=S.im;if(!m)return;
   m.lines.forEach((x,i)=>{const it=document.querySelector('[data-line="'+i+'"][data-f="item"]'),q=document.querySelector('[data-line="'+i+'"][data-f="qty"]');
     if(it)x.item=it.value;if(q)x.qty=q.value})}
 function renderIM(){
   const m=S.im;if(!m)return;
-  const st=stockCalc(),list=st.map(s=>({v:String(s.kode),l:s.nama+(s.bin?' · '+s.bin:'')+' · stok '+nf(s.akhir)})),byK={};
+  const st=stockCalc(),byK={};
   st.forEach(s=>{byK[String(s.kode)]=s});
   const lines=m.lines.map((x,i)=>{const it=byK[String(x.item)];
     return `<div style="display:grid;grid-template-columns:1fr 120px 36px;gap:8px;align-items:end;margin-bottom:10px">`+
-     `<div class="fld"><label for="im_it_${i}">Barang ${i+1}</label><select id="im_it_${i}" data-line="${i}" data-f="item">${opt(list,String(x.item||''),'Pilih barang')}</select><span class="hint" id="im_hint_${i}">${it?`Stok ${nf(it.akhir)} ${esc(it.satuan||'')}${it.bin?' · lokasi '+esc(it.bin):''}`:''}</span></div>`+
+     `<div class="fld"><label for="im_it_${i}">Barang ${i+1}</label><input type="search" class="im-srch" placeholder="Cari kode atau nama barang…" value="${esc(x.q||'')}" data-srch="${i}" aria-label="Cari barang ${i+1}" autocomplete="off" style="margin-bottom:6px"><select id="im_it_${i}" data-line="${i}" data-f="item">${optsFor(x.item,x.q)}</select><span class="hint" id="im_hint_${i}">${it?`Stok ${nf(it.akhir)} ${esc(it.satuan||'')}${it.bin?' · lokasi '+esc(it.bin):''}`:''}</span></div>`+
      `<div class="fld"><label for="im_q_${i}">Jumlah</label><input id="im_q_${i}" type="number" step="any" min="0" data-line="${i}" data-f="qty" value="${esc(x.qty??'')}"></div>`+
      `<div>${m.lines.length>1?`<button type="button" class="btn sm del" data-act="imdel" data-v="${i}" aria-label="Hapus baris ${i+1}">×</button>`:''}</div></div>`}).join('');
   const err=m.err?`<div class="banner" role="alert" style="margin-bottom:10px">${m.err}</div>`:'';
@@ -787,6 +797,9 @@ function saveIM(){
     next=i>=0?next.map((x,k)=>k===i?{...x,qty:(+x.qty||0)+a.q}:x):[...next,{bppb:m.nomor,item:a.it.kode,qty:a.q}]});
   S.im=null;document.getElementById('layer').innerHTML='';
   saveRows('det',next);toast(Object.keys(agg).length+' barang ditambahkan')}
+document.addEventListener('input',e=>{const t=e.target;if(!S.im||!t||!t.dataset||t.dataset.srch==null)return;
+  const i=+t.dataset.srch;if(!S.im.lines[i])return;S.im.lines[i].q=t.value;
+  const sel=document.getElementById('im_it_'+i);if(sel)sel.innerHTML=optsFor(sel.value,t.value)});
 document.addEventListener('change',e=>{const t=e.target;if(!S.im||!t||!t.dataset||t.dataset.f!=='item')return;
   const i=+t.dataset.line;if(S.im.lines[i])S.im.lines[i].item=t.value;
   const hint=document.getElementById('im_hint_'+i),it=stockCalc().find(x=>String(x.kode)===String(t.value));
