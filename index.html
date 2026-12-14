@@ -662,9 +662,22 @@ function renderFoto(){
   <div style="text-align:center;min-height:140px;background:var(--line2);border-radius:8px;padding:8px">${img?`<img src="${img}" alt="Foto ${esc(f.nama)}" style="max-width:100%;max-height:50vh;border-radius:6px;cursor:zoom-in" data-act="zoomsrc">`:'<div class="empty">Belum ada foto</div>'}</div>
   ${f.busy?'<p style="color:var(--muted)">Memproses…</p>':''}
   <div class="actions" style="justify-content:space-between"><span style="display:flex;gap:8px;flex-wrap:wrap">${can('foto')?`<label class="btn">Pilih / ambil foto<input type="file" accept="image/*" id="foto_in" hidden></label>${f.cur&&!f.data?'<button class="btn del" data-act="fotodel">Hapus foto</button>':''}`:''}</span><span style="display:flex;gap:8px"><button class="btn" data-act="mclose">Tutup</button>${f.data?'<button class="btn pri" data-act="fotosave">Simpan foto</button>':''}</span></div></div></div>`}
+async function compressPair(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('img'));i.src=url});
+    const mk=(max,q)=>{const r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      let qq=q,out=c.toDataURL('image/jpeg',qq);while(out.length>700000&&qq>.35){qq-=.1;out=c.toDataURL('image/jpeg',qq)}
+      c.width=0;c.height=0;return out};
+    const full=mk(960,.72);const th=mk(120,.7);
+    return {full,th}
+  }finally{URL.revokeObjectURL(url)}}
 async function fotoPick(file){
   const f=S.foto;if(!f||!file)return;f.busy=true;renderFoto();
-  try{f.data=await compress(file,960,.72);f.th=await compress(file,120,.7)}catch(_){toast('File bukan gambar yang valid')}
+  try{const p=await compressPair(file);f.data=p.full;f.th=p.th}
+  catch(_){toast('Foto tidak bisa dibaca. Coba ambil ulang atau pilih file lain.')}
   f.busy=false;renderFoto()}
 async function fotoSave(){
   const f=S.foto;if(!f||!f.data)return;f.busy=true;renderFoto();
@@ -1078,7 +1091,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act,v=b.dataset.v;
   const A={
    mclose:closeAll,
-   'mclose-bg':()=>{if(e.target===b)closeAll()},
+   'mclose-bg':()=>{},
    go:()=>{S.view=b.dataset.view;S.f=b.dataset.fk?{[b.dataset.fk]:b.dataset.fv}:{};render();window.scrollTo(0,0)},
    mv:()=>{S.f.mv=v;render()},dtitem:()=>detItem(v),dtdiv:()=>detDiv(v),
    xlorder:()=>xl('barang-perlu-order-'+today(),[['Perlu Order',needOrder().map(s=>({'Kode':s.kode,'Nama barang':s.nama,'Kategori':s.kategori||'','Satuan':s.satuan||'','Stok sekarang':s.akhir,'Min':s.min,'Max':s.max,'Saran order':s.saran,'Status':s.st}))]]),
