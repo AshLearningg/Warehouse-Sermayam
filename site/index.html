@@ -175,6 +175,15 @@ tr.dtl>td{background:var(--line2);padding:10px 14px}
   .brand{padding:6px 10px;white-space:nowrap}
   nav.side button{width:auto;white-space:nowrap}
   .grid2{grid-template-columns:1fr}
+  nav.side{align-items:center;flex-wrap:nowrap;height:auto}
+  nav.side>*{flex:0 0 auto}
+  nav.side .acct{display:none}
+  nav.side button{padding:8px 10px;font-size:14px}
+  .app>main{min-width:0}
+  .wrap{padding:12px}
+  .top{flex-wrap:wrap;gap:8px}
+  .kpis{grid-template-columns:1fr 1fr}
+  table{font-size:13px}
 }
 @media (prefers-reduced-motion:no-preference){.modal{animation:pop .12s ease-out}@keyframes pop{from{transform:translateY(6px);opacity:.4}}}
 </style>
@@ -1073,7 +1082,7 @@ function render(){
   if(AUTH!=='ok'){nav.hidden=true;document.getElementById('main').innerHTML=vAuth();return}
   nav.hidden=false;
   const nb=nonRows().filter(x=>!x.taken).length,nbGi=rows('bppb').filter(b=>b.rel!=='Rejected'&&!tr_(b.gi)).length;
-  nav.innerHTML=`<div class="brand">Gudang · Sermayam</div><div class="brandsub">Warehouse Management System Sermayam</div>`+VIEWS.filter(v=>v[0]!=='users'||ROLE==='admin').map(([k,l,grp])=>{let h='';if(grp!==g){g=grp;h=`<div class="grp">${grp}</div>`}return h+`<button data-nav="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='gipend'&&nbGi?` <span class="pill p-warn" style="margin-left:auto">${nbGi}</span>`:''}${k==='noninv'&&nb?` <span class="pill p-warn" style="margin-left:auto">${nb}</span>`:''}</button>`}).join('')+`<div class="grp">Akun</div><div style="padding:2px 10px;font-size:12px;opacity:.8;word-break:break-all">${esc(USER&&USER.email||'')}<br>peran: ${esc(ROLE_NAME[ROLE]||ROLE||'-')}</div><button data-act="pw">Ganti kata sandi</button><button data-act="logout">Keluar</button>`;
+  nav.innerHTML=`<div class="brand">Gudang · Sermayam</div><div class="brandsub">Warehouse Management System Sermayam</div>`+VIEWS.filter(v=>v[0]!=='users'||ROLE==='admin').map(([k,l,grp])=>{let h='';if(grp!==g){g=grp;h=`<div class="grp">${grp}</div>`}return h+`<button data-nav="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='gipend'&&nbGi?` <span class="pill p-warn" style="margin-left:auto">${nbGi}</span>`:''}${k==='noninv'&&nb?` <span class="pill p-warn" style="margin-left:auto">${nb}</span>`:''}</button>`}).join('')+`<div class="grp">Akun</div><div class="acct" style="padding:2px 10px;font-size:12px;opacity:.8;word-break:break-all">${esc(USER&&USER.email||'')}<br>peran: ${esc(ROLE_NAME[ROLE]||ROLE||'-')}</div><button data-act="pw">Ganti kata sandi</button><button data-act="logout">Keluar</button>`;
   const pending=NAMES.filter(n=>!ready[n]);
   const note=pending.length?`<div class="banner" role="status">${esc(loadNote)}</div>`:(!canWrite?'<div class="banner" role="status">Akun Anda hanya bisa melihat data. Minta admin mengubah peran Anda jika perlu mengubah data.</div>':'');
   const empty=!pending.length&&!rows('stock').length?'<div class="banner" role="status">Database masih kosong. Buka Stok Material lalu klik “Muat stok awal”.</div>':'';
