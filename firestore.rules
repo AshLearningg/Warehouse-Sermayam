@@ -10,17 +10,48 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
-    // Profil dan peran pengguna: admin | editor | viewer
+    // Profil dan peran pengguna: admin | editor | fotobin | transaksi | viewer
     match /users/{uid} {
       allow read: if request.auth != null &&
         (request.auth.uid == uid || (hasProfile() && role() == 'admin'));
       allow write: if hasProfile() && role() == 'admin';
     }
 
-    // Data aplikasi (master, cfg, stock, income, bppb, det)
-    match /tbl/{name} {
+    // Master data dan stok: hanya admin & editor
+    match /tbl/stock {
       allow read: if hasProfile();
       allow write: if hasProfile() && role() in ['admin', 'editor'];
+    }
+    match /tbl/master {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && role() in ['admin', 'editor'];
+    }
+    match /tbl/cfg {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && role() in ['admin', 'editor'];
+    }
+
+    // Lokasi bin dan flag foto: admin, editor, fotobin
+    match /tbl/loc {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && role() in ['admin', 'editor', 'fotobin'];
+    }
+
+    // Barang datang dan pengeluaran (SJK): admin, editor, transaksi
+    match /tbl/{name} {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && name in ['income', 'bppb', 'det', 'sjk'] &&
+        role() in ['admin', 'editor', 'transaksi'];
+    }
+
+    // Foto material: foto/{id} = gambar besar, fth/{id} = thumbnail
+    match /foto/{id} {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && role() in ['admin', 'editor', 'fotobin'];
+    }
+    match /fth/{id} {
+      allow read: if hasProfile();
+      allow write: if hasProfile() && role() in ['admin', 'editor', 'fotobin'];
     }
 
     match /{other=**} {
