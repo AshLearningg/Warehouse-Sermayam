@@ -196,7 +196,7 @@ tr.dtl>td{background:var(--line2);padding:10px 14px}
 const NAMES=['master','cfg','stock','income','bppb','det','sjk','loc'];
 const T={}; const ready={}; let fdb=null,fauth=null,AUTH='loading',ROLE=null,USER=null,unsubs=[],canWrite=false,loadNote='Memuat data…';
 const S={view:'dashg',f:{},selBPPB:null,modal:null,det:null,sel:{},gr:null,selSJ:null,exp:{},foto:null};
-const VIEWS=[['dashg','Dashboard Gudang','Gudang'],['income','Barang Datang','Penerimaan'],['ginv','Barang Datang Inventory','Penerimaan'],['noninv','Non Inventory','Penerimaan'],['sjk','Surat Jalan Keluar (SJK)','Penerimaan'],['bppb','Register SJK Inventory','Stok'],['print','Cetak SJK Inventory','Stok'],['gipend','SJK Belum GI','Stok'],['stock','Stok Material','Stok'],['master','Master Data','Data']];
+const VIEWS=[['dashg','Dashboard Gudang','Gudang'],['income','Barang Datang','Penerimaan'],['ginv','Barang Datang Inventory','Penerimaan'],['noninv','Non Inventory','Penerimaan'],['sjk','Surat Jalan Keluar (SJK)','Penerimaan'],['bppb','Register SJK Inventory','Stok'],['print','Cetak SJK Inventory','Stok'],['gipend','SJK Belum GI','Stok'],['stock','Stok Material','Stok'],['master','Master Data','Data'],['users','Kelola User','Data']];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=n=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(n||0);
@@ -542,6 +542,65 @@ function vGInv(){
    groups.map(o=>{const f=o.ls[0];
     return `<tr><td colspan="11" style="background:var(--line2)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b class="mono">${esc(o.d||'(tanpa DO)')}</b><span>${fd(f.tanggal)}</span>${f.penerima?`<span>Penerima: ${esc(f.penerima)}</span>`:''}<span style="color:var(--muted)">${o.ls.length} baris</span><span class="spacer"></span>${can('txn')?`<button class="btn sm" data-act="docsginv" data-v="${esc(o.d)}">Dokumen GR/GT/TO/TI</button><button class="btn sm" data-act="editginv" data-v="${esc(o.d)}">Ubah DO</button><button class="btn sm del" data-act="delginv" data-v="${esc(o.d)}">Hapus</button>`:''}</div></td></tr>`+
     o.ls.map(x=>{const s=sb[String(x.kode)]||{};return `<tr><td class="mono">${esc(x.kode)}</td><td>${esc(x.nama||s.nama||'')}</td><td class="num">${nf(x.qty)}</td><td>${esc(x.sat||s.satuan||'')}</td><td>${cell(x.gr)}</td><td>${cell(x.gt)}</td><td>${cell(x.to)}</td><td>${cell(x.ti)}</td><td class="mono">${esc(x.po||'')}</td><td>${esc(x.divisi||'')}</td><td>${pill('Masuk stok','p-ok')}</td></tr>`}).join('')}).join('')||'<tr><td colspan="11" class="empty">Belum ada barang datang inventory. Catat dengan “+ Barang datang inventory”.</td></tr>'}</tbody></table></div>`}
+
+/* ---------- kelola user (khusus admin) ---------- */
+const ROLE_OPTS=[{v:'admin',l:'Admin'},{v:'editor',l:'Editor'},{v:'fotobin',l:'Foto & Bin'},{v:'transaksi',l:'Barang masuk & keluar'},{v:'viewer',l:'Hanya lihat'}];
+const roleLabel=r=>(ROLE_OPTS.find(x=>x.v===r)||{}).l||r||'-';
+function loadUsers(){
+  if(S.users||S.usersLoading)return;S.usersLoading=true;
+  fdb.collection('users').get().then(sn=>{S.users=sn.docs.map(d=>({uid:d.id,...d.data()}));S.usersLoading=false;render()})
+    .catch(()=>{S.usersLoading=false;S.users=[];toast('Gagal memuat daftar user');render()})}
+function openNewUser(){
+  if(ROLE!=='admin'){toast('Hanya admin yang bisa membuat user');return}
+  openForm('User baru',[
+    {k:'email',l:'Email',t:'email',req:1,full:1},
+    {k:'pw',l:'Kata sandi sementara (min. 6 karakter)',t:'password',req:1},
+    {k:'nama',l:'Nama (opsional)',full:1},
+    {k:'role',l:'Peran',t:'select',opts:ROLE_OPTS,req:1,full:1}],{role:'viewer'},createUser,'',
+    {})}
+async function createUser(o){
+  if(ROLE!=='admin'){toast('Hanya admin yang bisa membuat user');return}
+  const email=tr_(o.email).toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Format email tidak valid');return}
+  if(String(o.pw).length<6){toast('Kata sandi minimal 6 karakter');return}
+  let sec=null;
+  try{
+    // instance Firebase kedua supaya sesi admin tidak ikut berganti
+    sec=firebase.initializeApp(firebase.app().options,'buat-user-'+Date.now());
+    const sa=sec.auth();
+    const cred=await sa.createUserWithEmailAndPassword(email,String(o.pw));
+    const uid=cred.user.uid;
+    await sa.signOut();
+    await fdb.doc('users/'+uid).set({role:o.role,email,nama:tr_(o.nama),dibuat:new Date().toISOString(),oleh:(USER&&USER.email)||''});
+    S.users=null;toast('User '+email+' dibuat dengan peran '+roleLabel(o.role));render();
+  }catch(e){const c=(e&&e.code)||'';
+    toast(c==='auth/email-already-in-use'?'Email ini sudah terdaftar':c==='auth/invalid-email'?'Format email tidak valid':c==='auth/weak-password'?'Kata sandi terlalu lemah':c==='auth/operation-not-allowed'?'Login email/kata sandi belum diaktifkan di Firebase':'Gagal membuat user'+(c?' ('+c+')':''))}
+  finally{if(sec){try{await sec.delete()}catch(_){}}}}
+function openRole(uid){
+  if(ROLE!=='admin')return;
+  if(uid===(USER&&USER.uid)){toast('Peran akun sendiri tidak bisa diubah');return}
+  const u=(S.users||[]).find(x=>x.uid===uid)||{};
+  openForm('Ubah peran · '+(u.email||uid),[{k:'role',l:'Peran',t:'select',opts:ROLE_OPTS,req:1,full:1}],{role:u.role||'viewer'},
+    o=>{fdb.doc('users/'+uid).update({role:o.role}).then(()=>{S.users=null;toast('Peran diubah menjadi '+roleLabel(o.role));render()}).catch(()=>toast('Gagal mengubah peran'))})}
+function delUser(uid){
+  if(ROLE!=='admin')return;
+  if(uid===(USER&&USER.uid)){toast('Akun sendiri tidak bisa dicabut');return}
+  const u=(S.users||[]).find(x=>x.uid===uid)||{};
+  confirmBox('Cabut akses '+(u.email||uid)+'? User tidak bisa masuk lagi ke aplikasi. Akun login tetap ada dan perlu dihapus di Firebase Console jika ingin dihapus sepenuhnya.',
+    ()=>{fdb.doc('users/'+uid).delete().then(()=>{S.users=null;toast('Akses dicabut');render()}).catch(()=>toast('Gagal mencabut akses'))},'Cabut akses','Cabut akses user')}
+function resetPw(uid){
+  if(ROLE!=='admin')return;
+  const u=(S.users||[]).find(x=>x.uid===uid)||{};
+  if(!u.email){toast('User ini belum punya email tersimpan');return}
+  fauth.sendPasswordResetEmail(u.email).then(()=>toast('Email reset kata sandi dikirim ke '+u.email)).catch(()=>toast('Gagal mengirim email reset'))}
+function vUsers(){
+  if(ROLE!=='admin')return head('Kelola User','Hanya admin')+'<div class="card empty">Menu ini hanya untuk admin.</div>';
+  loadUsers();
+  const list=S.users||[];
+  const rows_=list.map(u=>{const me=u.uid===(USER&&USER.uid);return `<tr><td>${esc(u.email||'—')}${me?' <span class="pill p-info">Anda</span>':''}<div class="mono" style="font-size:11px;color:var(--muted)">${esc(u.uid)}</div></td><td>${esc(u.nama||'')}</td><td>${pill(roleLabel(u.role),'p-mute')}</td><td>${u.dibuat?fd(String(u.dibuat).slice(0,10)):''}</td>`+
+    `<td><div class="acts"><button class="btn sm" data-act="usrrole" data-v="${esc(u.uid)}"${me?' disabled':''}>Ubah peran</button><button class="btn sm" data-act="usrreset" data-v="${esc(u.uid)}">Reset kata sandi</button><button class="btn sm del" data-act="usrdel" data-v="${esc(u.uid)}"${me?' disabled':''}>Cabut akses</button></div></td></tr>`}).join('');
+  return head('Kelola User','Buat akun login dan atur peran. Berikan kata sandi sementara ke user, lalu user bisa menggantinya sendiri lewat Ganti kata sandi.',`<button class="btn pri" data-act="usrnew">+ User baru</button>`)+
+  `<div class="card tw"><table><thead><tr><th>Email</th><th>Nama</th><th>Peran</th><th>Dibuat</th><th></th></tr></thead><tbody>${rows_||`<tr><td colspan="5" class="empty">${S.usersLoading||!S.users?'Memuat daftar user…':'Belum ada user.'}</td></tr>`}</tbody></table></div>`}
 
 /* ---------- pengambilan barang non inventory dan surat jalan ---------- */
 function sjFields(prs){return [
@@ -1001,7 +1060,7 @@ function vMaster(){
   <div class="card"><h2>Petugas gudang</h2><div class="in"><div class="chips">${(m.gudang||[]).map((x,i)=>`<span class="chip">${esc(x)}${can('master')?`<button aria-label="Hapus ${esc(x)}" data-act="mdel" data-k="gudang" data-v="${i}">×</button>`:''}</span>`).join('')||'<span style="color:var(--muted)">Kosong</span>'}</div>${can('master')?`<div class="addrow"><input id="ma_gudang" placeholder="Tambah…" data-enter="madd" data-k="gudang" aria-label="Tambah petugas gudang"><button class="btn" data-act="madd" data-k="gudang">Tambah</button></div>`:''}</div></div>
   <div class="card"><h2>Notifikasi BPPB (WhatsApp)</h2><div class="in"><div class="grid2">${cfgIn('waBPPB','WhatsApp tujuan untuk BPPB','08xxxxxxxxxx (kosong = pilih kontak atau grup saat kirim)')}${cfgIn('appUrl','Alamat aplikasi yang dicantumkan di pesan','https://username.github.io/nama-repo/')}${cfgIn('approvers','Batasi approve ke email tertentu (pisahkan koma; kosong = semua akun editor boleh)','manager@perusahaan.com, kepala.gudang@perusahaan.com')}</div></div></div>
   </div>`}
-const VF={dashg:vDashG,income:vIncome,ginv:vGInv,noninv:vNon,sjk:vSJ,bppb:vBPPB,print:vPrint,gipend:vGiPend,stock:vStock,master:vMaster};
+const VF={dashg:vDashG,income:vIncome,ginv:vGInv,users:vUsers,noninv:vNon,sjk:vSJ,bppb:vBPPB,print:vPrint,gipend:vGiPend,stock:vStock,master:vMaster};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const mAdd=k=>{const i=document.getElementById('ma_'+k);const x=i&&i.value.trim();if(!x)return;const m=clone(M());(m[k]=m[k]||[]).push(x);save('master',m)};
 const normM=()=>{const m=clone(M());m.divisi=divList().map(clone);m.pr=prList().map(clone);return m};
@@ -1014,7 +1073,7 @@ function render(){
   if(AUTH!=='ok'){nav.hidden=true;document.getElementById('main').innerHTML=vAuth();return}
   nav.hidden=false;
   const nb=nonRows().filter(x=>!x.taken).length,nbGi=rows('bppb').filter(b=>b.rel!=='Rejected'&&!tr_(b.gi)).length;
-  nav.innerHTML=`<div class="brand">Gudang · Sermayam</div><div class="brandsub">Warehouse Management System Sermayam</div>`+VIEWS.map(([k,l,grp])=>{let h='';if(grp!==g){g=grp;h=`<div class="grp">${grp}</div>`}return h+`<button data-nav="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='gipend'&&nbGi?` <span class="pill p-warn" style="margin-left:auto">${nbGi}</span>`:''}${k==='noninv'&&nb?` <span class="pill p-warn" style="margin-left:auto">${nb}</span>`:''}</button>`}).join('')+`<div class="grp">Akun</div><div style="padding:2px 10px;font-size:12px;opacity:.8;word-break:break-all">${esc(USER&&USER.email||'')}<br>peran: ${esc(ROLE_NAME[ROLE]||ROLE||'-')}</div><button data-act="pw">Ganti kata sandi</button><button data-act="logout">Keluar</button>`;
+  nav.innerHTML=`<div class="brand">Gudang · Sermayam</div><div class="brandsub">Warehouse Management System Sermayam</div>`+VIEWS.filter(v=>v[0]!=='users'||ROLE==='admin').map(([k,l,grp])=>{let h='';if(grp!==g){g=grp;h=`<div class="grp">${grp}</div>`}return h+`<button data-nav="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='gipend'&&nbGi?` <span class="pill p-warn" style="margin-left:auto">${nbGi}</span>`:''}${k==='noninv'&&nb?` <span class="pill p-warn" style="margin-left:auto">${nb}</span>`:''}</button>`}).join('')+`<div class="grp">Akun</div><div style="padding:2px 10px;font-size:12px;opacity:.8;word-break:break-all">${esc(USER&&USER.email||'')}<br>peran: ${esc(ROLE_NAME[ROLE]||ROLE||'-')}</div><button data-act="pw">Ganti kata sandi</button><button data-act="logout">Keluar</button>`;
   const pending=NAMES.filter(n=>!ready[n]);
   const note=pending.length?`<div class="banner" role="status">${esc(loadNote)}</div>`:(!canWrite?'<div class="banner" role="status">Akun Anda hanya bisa melihat data. Minta admin mengubah peran Anda jika perlu mengubah data.</div>':'');
   const empty=!pending.length&&!rows('stock').length?'<div class="banner" role="status">Database masih kosong. Buka Stok Material lalu klik “Muat stok awal”.</div>':'';
@@ -1051,7 +1110,7 @@ document.addEventListener('click',e=>{
    addbppb:addBPPB,editbppb:()=>editBPPB(v),delbppb:()=>delBPPB(v),openprint:()=>{S.selBPPB=v;S.view='print';render()},
    additem:()=>addItem(v),delitem:()=>saveRows('det',rows('det').filter((_,i)=>i!==+v)),
    rel:()=>relDoc(v),appr:()=>apprDoc(v,b.dataset.r),notif:()=>{const o=bppbBy(v);if(o)notifyBox(o)},
-   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),addginv:()=>openGR(null,true),editginv:()=>openGR(v,true),docsginv:()=>openDocs(v),delginv:()=>delGR(v),imadd:()=>{syncIM();S.im.lines.push({item:'',qty:''});renderIM()},imdel:()=>{syncIM();S.im.lines.splice(+v,1);renderIM()},imsave:()=>saveIM(),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
+   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),addginv:()=>openGR(null,true),editginv:()=>openGR(v,true),docsginv:()=>openDocs(v),delginv:()=>delGR(v),usrnew:()=>openNewUser(),usrrole:()=>openRole(v),usrdel:()=>delUser(v),usrreset:()=>resetPw(v),imadd:()=>{syncIM();S.im.lines.push({item:'',qty:''});renderIM()},imdel:()=>{syncIM();S.im.lines.splice(+v,1);renderIM()},imsave:()=>saveIM(),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
    madd:()=>mAdd(b.dataset.k),
    mdel:()=>{const k=b.dataset.k,m=normM();m[k].splice(+v,1);save('master',m)},
    adddiv:()=>{const n=document.getElementById('dv_n').value.trim();if(!n)return;const m=normM();if(m.divisi.some(d=>lc(d.nama)===lc(n))){toast('Divisi sudah ada');return}
