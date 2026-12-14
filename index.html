@@ -273,7 +273,7 @@ const fv=(k,d='')=>S.f[k]??d;
 const searchBox=(k,ph)=>`<input type="search" id="s_${k}" data-bind="${k}" value="${esc(fv(k))}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
 const selBox=(k,list,blank)=>`<select id="s_${k}" data-bind="${k}" aria-label="${esc(blank)}">${opt(list,fv(k),blank)}</select>`;
 /* hak akses per bagian. admin & editor penuh; fotobin hanya foto & lokasi bin; transaksi hanya barang masuk & keluar; viewer hanya lihat */
-const ROLE_PERM={admin:['stock','master','txn','loc','foto','appr'],editor:['stock','master','txn','loc','foto','appr'],fotobin:['loc','foto'],transaksi:['txn'],viewer:[]};
+const ROLE_PERM={admin:['stock','master','txn','loc','foto','appr','kode'],editor:['stock','master','txn','loc','foto','appr','kode'],fotobin:['loc','foto'],transaksi:['txn'],viewer:[]};
 const ROLE_NAME={admin:'Admin',editor:'Editor',fotobin:'Foto & Bin',transaksi:'Barang masuk & keluar',viewer:'Hanya lihat'};
 const can=a=>!!(ROLE&&ROLE_PERM[ROLE]&&ROLE_PERM[ROLE].indexOf(a)>=0);
 const areaOf=n=>n==='stock'?'stock':(n==='master'||n==='cfg')?'master':n==='loc'?'loc':'txn';
@@ -343,11 +343,11 @@ async function changePw(o){
   catch(e){const c=(e&&e.code)||'';toast(c==='auth/wrong-password'||c==='auth/invalid-credential'?'Kata sandi lama salah':c==='auth/weak-password'?'Kata sandi baru terlalu lemah':c==='auth/too-many-requests'?'Terlalu sering mencoba. Coba lagi nanti.':'Gagal mengganti kata sandi'+(c?' ('+c+')':''))}}
 
 /* ---------- ganti kode barang (khusus admin) ---------- */
-function openRename(k){if(ROLE!=='admin')return;
+function openRename(k){if(!can('kode'))return;
   openForm('Ganti kode barang · '+k,[{k:'kodebaru',l:'Kode baru',req:1,full:1}],{},o=>renameKode(k,o.kodebaru))}
 function renameKode(oldK,newK){
   const o=String(oldK),n=String(newK||'').trim();
-  if(ROLE!=='admin'){toast('Hanya admin yang bisa mengganti kode');return}
+  if(!can('kode')){toast('Akun ini belum punya izin mengganti kode');return}
   if(!n){toast('Kode baru wajib diisi');return}
   if(n===o){toast('Kode baru sama dengan kode lama');return}
   if(rows('stock').some(x=>String(x.kode)===n)){toast('Kode '+n+' sudah dipakai barang lain');return}
@@ -927,7 +927,7 @@ function vStock(){
   return head('Stok Material',`${r.length} dari ${all.length} item · stok akhir = stok awal + datang − keluar (SJK) · klik ▸ untuk detail transaksi`,xlBtn('xlgud')+seed+W('addstock','+ Barang','stock'))+`
   <div class="bar">${searchBox('q','Cari kode, nama, bin, group…')}${selBox('stat',Object.keys(c).map(k=>({v:k,l:k+' ('+c[k]+')'})),'Semua status')}${selBox('kat',kats,'Semua kategori')}</div>
   <div class="card tw" style="max-height:72vh"><table><thead><tr><th></th><th>Foto</th><th>Kode</th><th>Nama barang</th><th>Kategori</th><th>Lokasi</th><th>Sat.</th><th class="num">Awal</th><th class="num">Datang</th><th class="num">Keluar</th><th class="num">Akhir</th><th class="num">Min</th><th>Status</th><th></th></tr></thead><tbody>${
-   r.map(s=>{const open=!!S.exp[s.kode];return `<tr><td><button class="btn sm" data-act="exp" data-v="${esc(s.kode)}" aria-expanded="${open}" aria-label="Detail transaksi ${esc(s.nama)}">${open?'▾':'▸'}</button></td><td>${s.foto?thImg(s.kode,'zoom'):(can('foto')?`<button class="th ph" data-act="foto" data-v="${esc(s.kode)}" title="Tambah foto" aria-label="Tambah foto">＋</button>`:'')}</td><td class="mono">${esc(s.kode)}</td><td>${esc(s.nama)}<div style="font-size:12px;color:var(--muted)">${esc([s.grup,s.guna].filter(Boolean).join(' · '))}</div></td><td>${esc(s.kategori||'')}</td><td class="mono">${esc([s.store,s.bin].filter(Boolean).join(' / '))}</td><td>${esc(s.satuan||'')}</td><td class="num">${nf(s.awal)}</td><td class="num">${nf(s.masuk)}</td><td class="num">${nf(s.keluar)}</td><td class="num"><b>${nf(s.akhir)}</b></td><td class="num">${s.min===''||s.min==null?'':nf(s.min)}</td><td>${stPill(s.st)}</td><td><div class="acts">${can('stock')||can('loc')?`<button class="btn sm" data-act="editstock" data-v="${esc(s.kode)}">Ubah</button>`:''}${can('foto')?`<button class="btn sm" data-act="foto" data-v="${esc(s.kode)}">Foto</button>`:''}${ROLE==='admin'?`<button class="btn sm" data-act="renamekode" data-v="${esc(s.kode)}" title="Ganti kode barang">Kode</button>`:''}</div></td></tr>${open?stockDetail(s):''}`}).join('')||'<tr><td colspan="14" class="empty">Tidak ada barang yang cocok. Admin bisa memuat stok awal dengan tombol di kanan atas.</td></tr>'}</tbody></table></div>`}
+   r.map(s=>{const open=!!S.exp[s.kode];return `<tr><td><button class="btn sm" data-act="exp" data-v="${esc(s.kode)}" aria-expanded="${open}" aria-label="Detail transaksi ${esc(s.nama)}">${open?'▾':'▸'}</button></td><td>${s.foto?thImg(s.kode,'zoom'):(can('foto')?`<button class="th ph" data-act="foto" data-v="${esc(s.kode)}" title="Tambah foto" aria-label="Tambah foto">＋</button>`:'')}</td><td class="mono">${esc(s.kode)}</td><td>${esc(s.nama)}<div style="font-size:12px;color:var(--muted)">${esc([s.grup,s.guna].filter(Boolean).join(' · '))}</div></td><td>${esc(s.kategori||'')}</td><td class="mono">${esc([s.store,s.bin].filter(Boolean).join(' / '))}</td><td>${esc(s.satuan||'')}</td><td class="num">${nf(s.awal)}</td><td class="num">${nf(s.masuk)}</td><td class="num">${nf(s.keluar)}</td><td class="num"><b>${nf(s.akhir)}</b></td><td class="num">${s.min===''||s.min==null?'':nf(s.min)}</td><td>${stPill(s.st)}</td><td><div class="acts">${can('stock')||can('loc')?`<button class="btn sm" data-act="editstock" data-v="${esc(s.kode)}">Ubah</button>`:''}${can('foto')?`<button class="btn sm" data-act="foto" data-v="${esc(s.kode)}">Foto</button>`:''}${can('kode')?`<button class="btn sm" data-act="renamekode" data-v="${esc(s.kode)}" title="Ganti kode barang">Kode</button>`:''}</div></td></tr>${open?stockDetail(s):''}`}).join('')||'<tr><td colspan="14" class="empty">Tidak ada barang yang cocok. Admin bisa memuat stok awal dengan tombol di kanan atas.</td></tr>'}</tbody></table></div>`}
 
 const cfgIn=(k,l,ph)=>`<div class="fld"><label for="cf_${k}">${l}</label><input id="cf_${k}" value="${esc(C()[k]||'')}" placeholder="${esc(ph)}" data-act-change="cfg" data-v="${k}" autocomplete="off" ${can('master')?'':'disabled'}></div>`;
 function vMaster(){
