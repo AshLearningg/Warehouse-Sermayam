@@ -675,6 +675,36 @@ function addItem(nomor){
     saveRows('det',i>=0?d.map((x,k)=>k===i?{...x,qty:(+x.qty||0)+o.qty}:x):[...d,{bppb:nomor,item:it.kode,qty:o.qty}])},
    '',{prev:()=>prevHTML(null),onField:(n,v)=>{if(n!=='item')return;const el=document.getElementById('mprev');if(el){el.innerHTML=prevHTML(find(v));hydrate(el)}}})}
 
+/* tambah banyak barang sekaligus: satu baris satu barang (kode lalu jumlah), atau tempel dari Excel */
+function addItemsBulk(nomor){openBulk(nomor,'','')}
+function openBulk(nomor,text,errHTML){
+  const b=bppbBy(nomor);if(!b||!editable(b)){toast('BPPB yang sudah dirilis tidak bisa diubah');return}
+  openForm('Tambah banyak barang · '+nomor,[{k:'lines',l:'Daftar barang',t:'area',req:1,full:1,hint:'Satu baris satu barang: kode, spasi, lalu jumlah (contoh: 190089900088 15). Bisa juga tempel dari Excel: salin kolom kode lalu jumlah.'}],
+    {lines:text},o=>saveBulkItems(nomor,o.lines),errHTML||'')}
+function saveBulkItems(nomor,text){
+  const st=stockCalc(),errs=[],agg={},lines=String(text||'').split(/\r?\n/);
+  const find=v=>{const t=tr_(v);if(!t)return null;let h=st.find(x=>String(x.kode)===t);if(h)return h;const m=st.filter(x=>lc(x.nama)===lc(t));return m.length===1?m[0]:null};
+  lines.forEach((raw,idx)=>{
+    const line=raw.trim();if(!line)return;
+    let kode,qs;
+    if(line.includes('\t')){const p=line.split('\t');kode=p[0];qs=p[p.length-1]}
+    else{const m=line.match(/^(.*?)[\s;,]+([0-9]+(?:[.,][0-9]+)?)$/);if(!m){errs.push('Baris '+(idx+1)+': format tidak dikenali ('+line+')');return}kode=m[1];qs=m[2]}
+    const q=parseFloat(String(qs).replace(',','.'));
+    if(!(q>0)){errs.push('Baris '+(idx+1)+': jumlah harus lebih dari 0');return}
+    const it=find(kode);if(!it){errs.push('Baris '+(idx+1)+': barang "'+kode+'" tidak ditemukan');return}
+    const k=String(it.kode);agg[k]=agg[k]||{it,q:0,n:0};agg[k].q+=q;agg[k].n++;
+  });
+  Object.values(agg).forEach(a=>{if(a.q>a.it.akhir)errs.push(a.it.kode+' '+a.it.nama+': jumlah '+nf(a.q)+' melebihi stok '+nf(a.it.akhir))});
+  if(!Object.keys(agg).length&&!errs.length){toast('Daftar barang masih kosong');return}
+  if(errs.length){
+    const shown=errs.slice(0,20).map(e=>esc(e)).join('<br>')+(errs.length>20?'<br>…dan '+(errs.length-20)+' lagi':'');
+    openBulk(nomor,text,'<span style="color:var(--bad)"><b>Belum disimpan. Perbaiki baris berikut:</b><br>'+shown+'</span>');return}
+  let next=[...rows('det')];
+  Object.values(agg).forEach(a=>{const i=next.findIndex(x=>x.bppb===nomor&&String(x.item)===String(a.it.kode));
+    next=i>=0?next.map((x,k)=>k===i?{...x,qty:(+x.qty||0)+a.q}:x):[...next,{bppb:nomor,item:a.it.kode,qty:a.q}]});
+  saveRows('det',next);toast(Object.keys(agg).length+' barang ditambahkan');
+}
+
 /* release, persetujuan, notifikasi WhatsApp */
 const REL={Draft:['Draft','p-mute'],Released:['Dirilis · menunggu persetujuan','p-info'],Approved:['Disetujui','p-ok'],Rejected:['Ditolak · stok dikembalikan','p-bad']};
 const relPill=o=>{const r=REL[o.rel||'Draft']||REL.Draft;return pill(r[0],r[1])};
@@ -890,7 +920,7 @@ function vPrint(){
   const l=[...rows('bppb')].reverse().map(b=>({v:b.nomor,l:b.nomor+' · '+(b.divisi||'')}));
   if(!S.selBPPB&&l.length)S.selBPPB=l[0].v;
   const b=bppbBy(S.selBPPB),ed=b&&can('txn')&&editable(b);
-  const bar=`<div class="bar noprint"><select id="s_selBPPB" data-bind="selBPPB" aria-label="Pilih BPPB">${opt(l,S.selBPPB||'')}</select>${ed?`<button class="btn" data-act="additem" data-v="${esc(b.nomor)}">+ Barang</button>`:''}${b&&b.rel==='Released'&&canAppr()?`<button class="btn pri" data-act="appr" data-v="${esc(b.nomor)}" data-r="Approved">Approve</button><button class="btn del" data-act="appr" data-v="${esc(b.nomor)}" data-r="Rejected">Reject</button>`:''}${b?printBtn().replace('dl%','dlbppb'):''}</div>`;
+  const bar=`<div class="bar noprint"><select id="s_selBPPB" data-bind="selBPPB" aria-label="Pilih BPPB">${opt(l,S.selBPPB||'')}</select>${ed?`<button class="btn" data-act="additem" data-v="${esc(b.nomor)}">+ Barang</button><button class="btn" data-act="addbulk" data-v="${esc(b.nomor)}">+ Banyak barang</button>`:''}${b&&b.rel==='Released'&&canAppr()?`<button class="btn pri" data-act="appr" data-v="${esc(b.nomor)}" data-r="Approved">Approve</button><button class="btn del" data-act="appr" data-v="${esc(b.nomor)}" data-r="Rejected">Reject</button>`:''}${b?printBtn().replace('dl%','dlbppb'):''}</div>`;
   if(!b)return head('Cetak BPPB','Lembar permintaan barang untuk gudang')+bar+'<div class="card empty">Belum ada SJK Inventory. Buat dulu di Register SJK Inventory.</div>';
   const st=stockCalc(),items=rows('det').map((d,i)=>({...d,i})).filter(d=>d.bppb===b.nomor),half=PP().cls==='half';
   const edit=`<div class="card tw noprint" style="margin-bottom:14px"><h2>Item pada ${esc(b.nomor)} · ${relPill(b)}</h2>${editable(b)?'':'<div class="in" style="color:var(--muted);font-size:12.5px">SJK sudah dirilis, item dikunci. Admin bisa membuka lagi lewat Register SJK Inventory.</div>'}<table><thead><tr><th>Foto</th><th>Kode</th><th>Nama barang</th><th>Satuan</th><th class="num">Jumlah</th><th class="num">Stok sekarang</th><th></th></tr></thead><tbody>${items.map(d=>{const s=st.find(x=>String(x.kode)===String(d.item));return `<tr><td>${s&&s.foto?thImg(d.item,'zoom'):''}</td><td class="mono">${esc(d.item)}</td><td>${esc(s?s.nama:'(kode tidak ada di stok)')}</td><td>${esc(s?s.satuan:'')}</td><td class="num">${ed?`<input type="number" step="any" value="${esc(d.qty??'')}" data-act-change="itemqty" data-v="${d.i}" style="width:80px;text-align:right" aria-label="Jumlah">`:nf(d.qty)}</td><td class="num">${s?nf(s.akhir):''}</td><td>${ed?`<button class="btn sm del" data-act="delitem" data-v="${d.i}">Hapus</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Belum ada barang. Klik “+ Barang”.</td></tr>'}</tbody></table></div>`;
@@ -993,7 +1023,7 @@ document.addEventListener('click',e=>{
    addbppb:addBPPB,editbppb:()=>editBPPB(v),delbppb:()=>delBPPB(v),openprint:()=>{S.selBPPB=v;S.view='print';render()},
    additem:()=>addItem(v),delitem:()=>saveRows('det',rows('det').filter((_,i)=>i!==+v)),
    rel:()=>relDoc(v),appr:()=>apprDoc(v,b.dataset.r),notif:()=>{const o=bppbBy(v);if(o)notifyBox(o)},
-   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
+   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),addbulk:()=>addItemsBulk(v),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
    madd:()=>mAdd(b.dataset.k),
    mdel:()=>{const k=b.dataset.k,m=normM();m[k].splice(+v,1);save('master',m)},
    adddiv:()=>{const n=document.getElementById('dv_n').value.trim();if(!n)return;const m=normM();if(m.divisi.some(d=>lc(d.nama)===lc(n))){toast('Divisi sudah ada');return}
