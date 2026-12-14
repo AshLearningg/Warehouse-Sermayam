@@ -177,27 +177,6 @@ tr.dtl>td{background:var(--line2);padding:10px 14px}
   .grid2{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:no-preference){.modal{animation:pop .12s ease-out}@keyframes pop{from{transform:translateY(6px);opacity:.4}}}
-
-/* layar sambutan */
-#welcome{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(1100px 650px at 50% 32%,#17383f 0%,#0a1214 72%);color:#e4ecee;transition:opacity .6s ease,visibility .6s;font-family:var(--f-ui)}
-#welcome.out{opacity:0;visibility:hidden}
-#welcome .wbox{text-align:center;padding:24px;width:min(420px,92vw)}
-#welcome .wlogo{display:block;margin:0 auto 14px;filter:drop-shadow(0 0 14px rgba(95,179,194,.35))}
-#welcome .cr{fill:none;stroke:#5fb3c2;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:260;stroke-dashoffset:260;animation:wdraw 1.2s ease forwards}
-#welcome .c2{animation-delay:.35s}
-#welcome .wbrand{font-family:var(--f-head);text-transform:uppercase;letter-spacing:.14em;font-size:20px;font-weight:700;color:#9fd2dc;opacity:0;animation:wup .6s .5s ease forwards}
-#welcome .whello{margin-top:18px;font-size:15px;color:#93a4a9;opacity:0;animation:wup .6s .8s ease forwards}
-#welcome .wname{font-family:var(--f-head);font-size:38px;line-height:1.1;font-weight:700;text-transform:uppercase;margin-top:2px;min-height:1.1em;word-break:break-word;animation:wup .6s ease both}
-#welcome .wrole{display:inline-block;margin-top:8px;padding:1px 12px;border-radius:99px;font-size:12.5px;background:#1b3238;color:#9fd2dc;min-height:20px}
-#welcome .wrole:empty{visibility:hidden}
-#welcome .wbar{height:4px;margin:26px auto 10px;border-radius:4px;background:#203035;overflow:hidden;width:min(260px,70vw)}
-#welcome .wbar i{display:block;height:100%;width:40%;border-radius:4px;background:#5fb3c2;animation:wslide 1.1s ease-in-out infinite}
-#welcome .wbar i.full{animation:none;width:100%;transition:width .35s ease}
-#welcome .wstat{font-size:12.5px;color:#93a4a9;min-height:1.3em}
-@keyframes wdraw{to{stroke-dashoffset:0}}
-@keyframes wup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@keyframes wslide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
-@media (prefers-reduced-motion:reduce){#welcome *{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
 </style>
 
 <div class="app">
@@ -217,7 +196,7 @@ tr.dtl>td{background:var(--line2);padding:10px 14px}
 const NAMES=['master','cfg','stock','income','bppb','det','sjk','loc'];
 const T={}; const ready={}; let fdb=null,fauth=null,AUTH='loading',ROLE=null,USER=null,unsubs=[],canWrite=false,loadNote='Memuat data…';
 const S={view:'dashg',f:{},selBPPB:null,modal:null,det:null,sel:{},gr:null,selSJ:null,exp:{},foto:null};
-const VIEWS=[['dashg','Dashboard Gudang','Gudang'],['income','Barang Datang','Penerimaan'],['noninv','Non Inventory','Penerimaan'],['sjk','Surat Jalan Keluar (SJK)','Penerimaan'],['bppb','Register SJK Inventory','Stok'],['print','Cetak SJK Inventory','Stok'],['gipend','SJK Belum GI','Stok'],['stock','Stok Material','Stok'],['master','Master Data','Data'],['users','Pengguna','Data']];
+const VIEWS=[['dashg','Dashboard Gudang','Gudang'],['income','Barang Datang','Penerimaan'],['noninv','Non Inventory','Penerimaan'],['sjk','Surat Jalan Keluar (SJK)','Penerimaan'],['bppb','Register SJK Inventory','Stok'],['print','Cetak SJK Inventory','Stok'],['gipend','SJK Belum GI','Stok'],['stock','Stok Material','Stok'],['master','Master Data','Data']];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=n=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(n||0);
@@ -327,9 +306,8 @@ async function getDl(){
 document.addEventListener('submit',e=>{
   if(e.target.id!=='loginform')return;e.preventDefault();
   S.authErr='';S.lgEmail=document.getElementById('lg_email').value.trim();
-  welcomeShow();
   fauth.signInWithEmailAndPassword(S.lgEmail,document.getElementById('lg_pass').value)
-    .catch(er=>{welcomeHide();S.authErr=er.code==='auth/network-request-failed'?'Tidak ada koneksi internet.':'Email atau kata sandi salah.';render()});
+    .catch(er=>{S.authErr=er.code==='auth/network-request-failed'?'Tidak ada koneksi internet.':'Email atau kata sandi salah.';render()});
 });
 /* ===== Logika gudang Sermayam (konsep sama dengan Workshop GPA: stok = awal + masuk - keluar, BPPB + release/approve) ===== */
 const C=()=>T.cfg||{};
@@ -363,6 +341,32 @@ async function changePw(o){
   const u=fauth&&fauth.currentUser;if(!u)return;
   try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,o.old));await u.updatePassword(o.nw);toast('Kata sandi berhasil diganti')}
   catch(e){const c=(e&&e.code)||'';toast(c==='auth/wrong-password'||c==='auth/invalid-credential'?'Kata sandi lama salah':c==='auth/weak-password'?'Kata sandi baru terlalu lemah':c==='auth/too-many-requests'?'Terlalu sering mencoba. Coba lagi nanti.':'Gagal mengganti kata sandi'+(c?' ('+c+')':''))}}
+
+/* ---------- ganti kode barang (khusus admin) ---------- */
+function openRename(k){if(ROLE!=='admin')return;
+  openForm('Ganti kode barang · '+k,[{k:'kodebaru',l:'Kode baru',req:1,full:1}],{},o=>renameKode(k,o.kodebaru))}
+function renameKode(oldK,newK){
+  const o=String(oldK),n=String(newK||'').trim();
+  if(ROLE!=='admin'){toast('Hanya admin yang bisa mengganti kode');return}
+  if(!n){toast('Kode baru wajib diisi');return}
+  if(n===o){toast('Kode baru sama dengan kode lama');return}
+  if(rows('stock').some(x=>String(x.kode)===n)){toast('Kode '+n+' sudah dipakai barang lain');return}
+  const ni=rows('income').filter(x=>String(x.kode)===o).length,nd=rows('det').filter(x=>String(x.item)===o).length;
+  confirmBox(`Ganti kode ${o} menjadi ${n}? Akan diperbarui ${ni} baris barang datang, ${nd} baris SJK inventory, lokasi bin, dan foto.`,async()=>{
+    const ren=(list,f)=>list.map(x=>String(x[f])===o?{...x,[f]:n}:x);
+    await saveRows('stock',rows('stock').map(x=>String(x.kode)===o?{...x,kode:n}:x));
+    if(ni)await saveRows('income',ren(rows('income'),'kode'));
+    if(nd)await saveRows('det',ren(rows('det'),'item'));
+    if(rows('loc').some(x=>String(x.kode)===o))await saveRows('loc',ren(rows('loc'),'kode'));
+    let gagal=false;
+    for(const col of ['foto','fth']){
+      try{const ref=fdb.doc(col+'/'+fid(o));const d=await ref.get();
+        if(d.exists){await fdb.doc(col+'/'+fid(n)).set({...d.data(),kode:n});await ref.delete()}}
+      catch(_){gagal=true}}
+    if(FOTO.full[o]!==undefined){FOTO.full[n]=FOTO.full[o];delete FOTO.full[o]}
+    if(FOTO.th[o]!==undefined){FOTO.th[n]=FOTO.th[o];delete FOTO.th[o]}
+    if(S.exp[o]){S.exp[n]=true;delete S.exp[o]}
+    toast(gagal?'Kode diganti, tetapi sebagian foto gagal dipindahkan':'Kode diganti menjadi '+n)},'Ganti kode','Ganti kode barang')}
 
 /* ---------- stok ---------- */
 function stockFields(){const st=rows('stock');return [
@@ -399,62 +403,6 @@ function dedupStock(){const d=new Set(dupStock());if(!d.size){toast('Tidak ada b
 function loadStokAwal(){const add=stokAwalRows();
   if(!add.length){toast('Tidak ada barang baru dari stok-awal.js');return}
   confirmBox(`Tambahkan ${add.length} barang dari stok-awal.js ke Stok Material? Barang dengan kode yang sudah ada tidak ditimpa.`,()=>saveRows('stock',[...rows('stock'),...add]),'Tambahkan','Muat stok awal')}
-
-/* ---------- impor stok SO dari Excel (stok awal = hasil SO, transaksi dihitung setelahnya) ---------- */
-const soNorm=s=>String(s??'').replace(/\s+/g,' ').trim().toUpperCase();
-const SO_CUTOFF='2026-12-01';
-/* A = baris sheet (array of array). Kolom dikenali dari judul: NAMA..., STOCK/STOK/QTY/JUMLAH, SATUAN, KODE, BIN, STORE */
-function soParse(A){
-  let hi=-1,c={};
-  for(let i=0;i<Math.min(A.length,20);i++){const r=(A[i]||[]).map(soNorm);
-    const n=r.findIndex(v=>v.includes('NAMA')),q=r.findIndex(v=>/STOCK|STOK|QTY|JUMLAH|SALDO/.test(v));
-    if(n>=0&&q>=0){hi=i;c={n,q,u:r.findIndex(v=>v.includes('SATUAN')||v==='UOM'),k:r.findIndex(v=>/(^|\s)(KODE|CODE)(\s|$)/.test(v)),b:r.findIndex(v=>v==='BIN'||v.includes('LOKASI BIN')),s:r.findIndex(v=>v==='STORE'||v==='GUDANG')};break}}
-  if(hi<0)return {err:'Judul kolom tidak ditemukan. Excel harus punya kolom "NAMA BARANG" dan "Stock saat ini" (atau STOK / QTY / JUMLAH).'};
-  const map=new Map();let bad=0,dup=0;
-  for(let i=hi+1;i<A.length;i++){const r=A[i]||[],nama=String(r[c.n]??'').replace(/\s+/g,' ').trim();
-    if(!nama)continue;
-    const raw=r[c.q],q=typeof raw==='number'?raw:parseNum(raw);
-    if(q===''||!isFinite(q)){bad++;continue}
-    const kode=c.k>=0?String(r[c.k]??'').trim():'',key=kode||soNorm(nama);
-    if(map.has(key)){map.get(key).qty+=q;dup++;continue}
-    map.set(key,{kode,nama,qty:q,sat:c.u>=0?String(r[c.u]??'').trim():'',bin:c.b>=0?String(r[c.b]??'').trim():'',store:c.s>=0?String(r[c.s]??'').trim():''})}
-  return {list:[...map.values()],bad,dup}}
-/* cur = baris stok sekarang. Hasil: stok baru + ringkasan. Barang yang tidak ada di Excel dinolkan (bukan dihapus). */
-function soPlan(list,cur,income,bppb){
-  const byName=new Map(),byKode=new Map(),seen=new Set(cur.map(s=>String(s.kode)));
-  cur.forEach(s=>{const n=soNorm(s.nama);if(!byName.has(n))byName.set(n,[]);byName.get(n).push(s);
-    [s.kode,s.yon].forEach(k=>{k=String(k||'').trim();if(k&&!byKode.has(k))byKode.set(k,s)})});
-  const set=new Map(),adds=[];let g=0,dupZero=0;
-  list.forEach(x=>{
-    let hit=x.kode&&byKode.get(x.kode)?[byKode.get(x.kode)]:(byName.get(soNorm(x.nama))||[]);
-    hit=hit.filter(s=>!set.has(String(s.kode)));
-    if(hit.length){set.set(String(hit[0].kode),x);
-      /* nama sama di beberapa bin: baris pertama diisi angka SO, sisanya 0 */
-      hit.slice(1).forEach(s=>{set.set(String(s.kode),null);dupZero++})}
-    else{let k;do{g++;k='SMY-'+pad(g)}while(seen.has(k));seen.add(k);
-      adds.push({kode:k,yon:x.kode||'',acc:'',nama:x.nama,satuan:x.sat||'PCS',kategori:'',grup:'',guna:'',store:x.store||'',bin:x.bin||'',awal:x.qty,min:'',max:''})}});
-  let upd=0,zero=0;
-  const out=cur.map(s=>{const k=String(s.kode);
-    if(set.has(k)){const x=set.get(k);if(x){upd++;return {...s,awal:x.qty,satuan:s.satuan||x.sat||'PCS'}}return {...s,awal:0}}
-    zero++;return {...s,awal:0}});
-  const early=d=>/^\d{4}-\d\d-\d\d/.test(String(d||''))&&String(d).slice(0,10)<SO_CUTOFF;
-  const oldIn=income.filter(i=>i.jenis!=='NON'&&early(i.tanggal)).length,oldOut=bppb.filter(b=>b.rel!=='Rejected'&&early(b.tanggal)).length;
-  return {stock:[...out,...adds],upd,add:adds.length,zero,dupZero,oldIn,oldOut}}
-function soBackup(){try{const b=new Blob([JSON.stringify({dibuat:new Date().toISOString(),stock:rows('stock')})],{type:'application/json'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(b);a.download='gudang-sermayam-backup-stok-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(_){}}
-async function soImport(file){
-  if(!can('stock')){toast('Peran Anda tidak boleh mengubah stok');return}
-  let P;try{const X=await loadXLSX(),wb=X.read(await file.arrayBuffer(),{type:'array'});
-    P=soParse(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false}))}
-  catch(e){toast('Gagal membaca Excel. Pastikan file .xlsx dan koneksi internet aktif');return}
-  if(P.err){toast(P.err);return}
-  if(!P.list.length){toast('Tidak ada baris barang di Excel');return}
-  const R=soPlan(P.list,rows('stock'),rows('income'),rows('bppb'));
-  const msg=`${P.list.length} barang dari Excel: ${R.upd} stok awal diperbarui, ${R.add} barang baru ditambahkan, ${R.zero+R.dupZero} barang dinolkan (tidak ada di Excel atau nama dobel).`
-    +(P.dup?` ${P.dup} baris Excel bernama sama dijumlahkan.`:'')+(P.bad?` ${P.bad} baris dilewati karena jumlah bukan angka.`:'')
-    +(R.oldIn+R.oldOut?` PERHATIAN: masih ada ${R.oldIn} barang datang dan ${R.oldOut} SJK sebelum 1 Des 2026 yang ikut dihitung.`:'')
-    +' Backup stok lama otomatis terunduh. Transaksi tidak diubah.';
-  confirmBox(msg,()=>{soBackup();saveRows('stock',R.stock);toast('Stok SO diimpor')},'Impor sekarang','Impor stok SO dari Excel')}
 
 /* ---------- barang datang per DO (banyak material), inventory dan non inventory ---------- */
 const tr_=s=>String(s??'').trim();
@@ -539,9 +487,6 @@ function grPaste(i0,f0,txt){
   renderGR();
   const last=document.querySelector(`[data-gl="${i0+lines.length-1}.${f0}"]`);if(last)last.focus();
   toast(`${lines.length} baris ditempel`);return true}
-/* 1 DO = 1 PR creator: nama yang diisi di satu baris ikut mengisi semua baris di bawahnya */
-function grPrAll(i){const g=S.gr,v=g.lines[i].pr;if(!tr_(v))return;
-  g.lines.forEach((l,j)=>{if(j<=i)return;l.pr=v;const el=document.querySelector(`[data-gl="${j}.pr"]`);if(el)el.value=v;grPr(j)})}
 function grPr(i){const l=S.gr.lines[i],p=prList().find(z=>lc(z.nama)===lc(l.pr));
   if(p&&p.divisi&&!tr_(l.divisi)){l.divisi=p.divisi;const el=document.getElementById(`gl_${i}_divisi`);if(el)el.value=p.divisi}}
 function grSave(){
@@ -978,11 +923,11 @@ function vStock(){
   const all=stockCalc(),kats=uniq(all.map(s=>s.kategori));
   const r=all.filter(s=>(!fs||s.st===fs)&&(!fk||s.kategori===fk)&&(!q||lc([s.kode,s.yon,s.acc,s.nama,s.bin,s.grup,s.guna].join(' ')).includes(q)));
   const c={AMAN:0,'REORDER / MENIPIS':0,'HABIS (0)':0,MINUS:0};all.forEach(s=>c[s.st]++);
-  const soBtn=can('stock')?'<label class="btn" style="cursor:pointer" title="Ganti stok awal dengan hasil SO dari Excel">Impor SO dari Excel<input type="file" id="so_in" hidden accept=".xlsx,.xls,.csv"></label>':'',dupN=dupStock().length,seed=(can('stock')&&window.STOK_AWAL&&window.STOK_AWAL.length&&!rows('stock').length?`<button class="btn" data-act="stokawal">Muat stok awal (${window.STOK_AWAL.length} baris)</button>`:'')+(can('stock')&&dupN?`<button class="btn del" data-act="dedupstock">Bersihkan ${dupN} baris dobel</button>`:'');
-  return head('Stok Material',`${r.length} dari ${all.length} item · stok akhir = stok awal + datang − keluar (SJK) · klik ▸ untuk detail transaksi`,xlBtn('xlgud')+seed+soBtn+W('addstock','+ Barang','stock'))+`
+  const dupN=dupStock().length,seed=(can('stock')&&window.STOK_AWAL&&window.STOK_AWAL.length&&!rows('stock').length?`<button class="btn" data-act="stokawal">Muat stok awal (${window.STOK_AWAL.length} baris)</button>`:'')+(can('stock')&&dupN?`<button class="btn del" data-act="dedupstock">Bersihkan ${dupN} baris dobel</button>`:'');
+  return head('Stok Material',`${r.length} dari ${all.length} item · stok akhir = stok awal + datang − keluar (SJK) · klik ▸ untuk detail transaksi`,xlBtn('xlgud')+seed+W('addstock','+ Barang','stock'))+`
   <div class="bar">${searchBox('q','Cari kode, nama, bin, group…')}${selBox('stat',Object.keys(c).map(k=>({v:k,l:k+' ('+c[k]+')'})),'Semua status')}${selBox('kat',kats,'Semua kategori')}</div>
   <div class="card tw" style="max-height:72vh"><table><thead><tr><th></th><th>Foto</th><th>Kode</th><th>Nama barang</th><th>Kategori</th><th>Lokasi</th><th>Sat.</th><th class="num">Awal</th><th class="num">Datang</th><th class="num">Keluar</th><th class="num">Akhir</th><th class="num">Min</th><th>Status</th><th></th></tr></thead><tbody>${
-   r.map(s=>{const open=!!S.exp[s.kode];return `<tr><td><button class="btn sm" data-act="exp" data-v="${esc(s.kode)}" aria-expanded="${open}" aria-label="Detail transaksi ${esc(s.nama)}">${open?'▾':'▸'}</button></td><td>${s.foto?thImg(s.kode,'zoom'):(can('foto')?`<button class="th ph" data-act="foto" data-v="${esc(s.kode)}" title="Tambah foto" aria-label="Tambah foto">＋</button>`:'')}</td><td class="mono">${esc(s.kode)}</td><td>${esc(s.nama)}<div style="font-size:12px;color:var(--muted)">${esc([s.grup,s.guna].filter(Boolean).join(' · '))}</div></td><td>${esc(s.kategori||'')}</td><td class="mono">${esc([s.store,s.bin].filter(Boolean).join(' / '))}</td><td>${esc(s.satuan||'')}</td><td class="num">${nf(s.awal)}</td><td class="num">${nf(s.masuk)}</td><td class="num">${nf(s.keluar)}</td><td class="num"><b>${nf(s.akhir)}</b></td><td class="num">${s.min===''||s.min==null?'':nf(s.min)}</td><td>${stPill(s.st)}</td><td><div class="acts">${can('stock')||can('loc')?`<button class="btn sm" data-act="editstock" data-v="${esc(s.kode)}">Ubah</button>`:''}${can('foto')?`<button class="btn sm" data-act="foto" data-v="${esc(s.kode)}">Foto</button>`:''}</div></td></tr>${open?stockDetail(s):''}`}).join('')||'<tr><td colspan="14" class="empty">Tidak ada barang yang cocok. Admin bisa memuat stok awal dengan tombol di kanan atas.</td></tr>'}</tbody></table></div>`}
+   r.map(s=>{const open=!!S.exp[s.kode];return `<tr><td><button class="btn sm" data-act="exp" data-v="${esc(s.kode)}" aria-expanded="${open}" aria-label="Detail transaksi ${esc(s.nama)}">${open?'▾':'▸'}</button></td><td>${s.foto?thImg(s.kode,'zoom'):(can('foto')?`<button class="th ph" data-act="foto" data-v="${esc(s.kode)}" title="Tambah foto" aria-label="Tambah foto">＋</button>`:'')}</td><td class="mono">${esc(s.kode)}</td><td>${esc(s.nama)}<div style="font-size:12px;color:var(--muted)">${esc([s.grup,s.guna].filter(Boolean).join(' · '))}</div></td><td>${esc(s.kategori||'')}</td><td class="mono">${esc([s.store,s.bin].filter(Boolean).join(' / '))}</td><td>${esc(s.satuan||'')}</td><td class="num">${nf(s.awal)}</td><td class="num">${nf(s.masuk)}</td><td class="num">${nf(s.keluar)}</td><td class="num"><b>${nf(s.akhir)}</b></td><td class="num">${s.min===''||s.min==null?'':nf(s.min)}</td><td>${stPill(s.st)}</td><td><div class="acts">${can('stock')||can('loc')?`<button class="btn sm" data-act="editstock" data-v="${esc(s.kode)}">Ubah</button>`:''}${can('foto')?`<button class="btn sm" data-act="foto" data-v="${esc(s.kode)}">Foto</button>`:''}${ROLE==='admin'?`<button class="btn sm" data-act="renamekode" data-v="${esc(s.kode)}" title="Ganti kode barang">Kode</button>`:''}</div></td></tr>${open?stockDetail(s):''}`}).join('')||'<tr><td colspan="14" class="empty">Tidak ada barang yang cocok. Admin bisa memuat stok awal dengan tombol di kanan atas.</td></tr>'}</tbody></table></div>`}
 
 const cfgIn=(k,l,ph)=>`<div class="fld"><label for="cf_${k}">${l}</label><input id="cf_${k}" value="${esc(C()[k]||'')}" placeholder="${esc(ph)}" data-act-change="cfg" data-v="${k}" autocomplete="off" ${can('master')?'':'disabled'}></div>`;
 function vMaster(){
@@ -998,7 +943,7 @@ function vMaster(){
   <div class="card"><h2>Petugas gudang</h2><div class="in"><div class="chips">${(m.gudang||[]).map((x,i)=>`<span class="chip">${esc(x)}${can('master')?`<button aria-label="Hapus ${esc(x)}" data-act="mdel" data-k="gudang" data-v="${i}">×</button>`:''}</span>`).join('')||'<span style="color:var(--muted)">Kosong</span>'}</div>${can('master')?`<div class="addrow"><input id="ma_gudang" placeholder="Tambah…" data-enter="madd" data-k="gudang" aria-label="Tambah petugas gudang"><button class="btn" data-act="madd" data-k="gudang">Tambah</button></div>`:''}</div></div>
   <div class="card"><h2>Notifikasi BPPB (WhatsApp)</h2><div class="in"><div class="grid2">${cfgIn('waBPPB','WhatsApp tujuan untuk BPPB','08xxxxxxxxxx (kosong = pilih kontak atau grup saat kirim)')}${cfgIn('appUrl','Alamat aplikasi yang dicantumkan di pesan','https://username.github.io/nama-repo/')}${cfgIn('approvers','Batasi approve ke email tertentu (pisahkan koma; kosong = semua akun editor boleh)','manager@perusahaan.com, kepala.gudang@perusahaan.com')}</div></div></div>
   </div>`}
-const VF={dashg:vDashG,income:vIncome,noninv:vNon,sjk:vSJ,bppb:vBPPB,print:vPrint,gipend:vGiPend,stock:vStock,master:vMaster,users:vUsers};
+const VF={dashg:vDashG,income:vIncome,noninv:vNon,sjk:vSJ,bppb:vBPPB,print:vPrint,gipend:vGiPend,stock:vStock,master:vMaster};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const mAdd=k=>{const i=document.getElementById('ma_'+k);const x=i&&i.value.trim();if(!x)return;const m=clone(M());(m[k]=m[k]||[]).push(x);save('master',m)};
 const normM=()=>{const m=clone(M());m.divisi=divList().map(clone);m.pr=prList().map(clone);return m};
@@ -1011,7 +956,7 @@ function render(){
   if(AUTH!=='ok'){nav.hidden=true;document.getElementById('main').innerHTML=vAuth();return}
   nav.hidden=false;
   const nb=nonRows().filter(x=>!x.taken).length,nbGi=rows('bppb').filter(b=>b.rel!=='Rejected'&&!tr_(b.gi)).length;
-  nav.innerHTML=`<div class="brand">Gudang · Sermayam</div><div class="brandsub">Warehouse Management System Sermayam</div>`+VIEWS.filter(v=>v[0]!=='users'||ROLE==='admin').map(([k,l,grp])=>{let h='';if(grp!==g){g=grp;h=`<div class="grp">${grp}</div>`}return h+`<button data-nav="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='gipend'&&nbGi?` <span class="pill p-warn" style="margin-left:auto">${nbGi}</span>`:''}${k==='noninv'&&nb?` <span class="pill p-warn" style="margin-left:auto">${nb}</span>`:''}</button>`}).join('')+`<div class="grp">Akun</div><div style="padding:2px 10px;font-size:12px;opacity:.8;word-break:break-all">${esc(USER&&USER.email||'')}<br>peran: ${esc(ROLE_NAME[ROLE]||ROLE||'-')}</div><button data-act="pw">Ganti kata sandi</button><button data-act="logout">Keluar</button>`;
+  nav.innerHTML=`<div class="brand">Gudang · Sermayam</div><div class="brandsub">Warehouse Management System Sermayam</div>`+VIEWS.map(([k,l,grp])=>{let h='';if(grp!==g){g=grp;h=`<div class="grp">${grp}</div>`}return h+`<button data-nav="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='gipend'&&nbGi?` <span class="pill p-warn" style="margin-left:auto">${nbGi}</span>`:''}${k==='noninv'&&nb?` <span class="pill p-warn" style="margin-left:auto">${nb}</span>`:''}</button>`}).join('')+`<div class="grp">Akun</div><div style="padding:2px 10px;font-size:12px;opacity:.8;word-break:break-all">${esc(USER&&USER.email||'')}<br>peran: ${esc(ROLE_NAME[ROLE]||ROLE||'-')}</div><button data-act="pw">Ganti kata sandi</button><button data-act="logout">Keluar</button>`;
   const pending=NAMES.filter(n=>!ready[n]);
   const note=pending.length?`<div class="banner" role="status">${esc(loadNote)}</div>`:(!canWrite?'<div class="banner" role="status">Akun Anda hanya bisa melihat data. Minta admin mengubah peran Anda jika perlu mengubah data.</div>':'');
   const empty=!pending.length&&!rows('stock').length?'<div class="banner" role="status">Database masih kosong. Buka Stok Material lalu klik “Muat stok awal”.</div>':'';
@@ -1019,100 +964,6 @@ function render(){
   hydrate(document.getElementById('main'));
   if(keep){const el=document.getElementById(keep.id);if(el){el.focus();try{el.setSelectionRange(keep.s,keep.e)}catch(_){}}}
 }
-
-const FORCE_LOGIN_ON_REFRESH=true; /* true = setiap halaman di-refresh, pengguna harus login ulang. false = sesi login tetap tersimpan */
-
-/* ---------- layar sambutan: menutup proses login dan pemuatan data ---------- */
-let wl={el:null,at:0,ready:false};
-const dispName=(p,u)=>tr_(p&&p.nama)||String((u&&u.email)||'').split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())||'Pengguna';
-function welcomeShow(){
-  if(wl.el)return;const d=document.createElement('div');d.id='welcome';d.setAttribute('role','status');d.setAttribute('aria-live','polite');
-  d.innerHTML=`<div class="wbox"><svg class="wlogo" viewBox="0 0 96 96" width="92" height="92" aria-hidden="true"><path class="cr" d="M48 10 L82 29 L82 67 L48 86 L14 67 L14 29 Z"/><path class="cr c2" d="M14 29 L48 48 L82 29 M48 48 L48 86"/></svg>
-  <div class="wbrand">Gudang · Sermayam</div><div class="whello" id="w_hello">Memeriksa akun…</div><div class="wname" id="w_name"></div><div class="wrole" id="w_role"></div>
-  <div class="wbar"><i id="w_bar"></i></div><div class="wstat" id="w_stat">Menghubungkan…</div></div>`;
-  document.body.appendChild(d);wl={el:d,at:0,ready:false}}
-function welcomeUser(name,role){
-  welcomeShow();const q=id=>document.getElementById(id);
-  q('w_hello').textContent='Selamat datang,';q('w_name').textContent=name;q('w_role').textContent=ROLE_NAME[role]||role||'';
-  q('w_stat').textContent='Memuat data gudang…';wl.at=Date.now()}
-function welcomeDone(){
-  if(!wl.el||wl.ready||!wl.at)return;wl.ready=true;
-  const b=document.getElementById('w_bar'),s=document.getElementById('w_stat');if(b)b.classList.add('full');if(s)s.textContent='Siap';
-  setTimeout(welcomeHide,Math.max(0,2000-(Date.now()-wl.at))+400)}
-function welcomeHide(){const e=wl.el;if(!e)return;wl={el:null,at:0,ready:false};e.classList.add('out');setTimeout(()=>e.remove(),700)}
-
-/* ---------- menu Pengguna (khusus admin) ---------- */
-const ROLE_DESC={admin:'semua akses, termasuk kelola pengguna',editor:'ubah stok, master data, transaksi, foto dan bin, approve',fotobin:'hanya foto dan lokasi bin',transaksi:'barang datang dan SJK',viewer:'hanya melihat'};
-const ROLE_LIST=Object.keys(ROLE_NAME);
-async function loadUsers(){
-  if(S.usersLoading)return;S.usersLoading=true;S.usersErr='';
-  try{const sn=await fdb.collection('users').get();
-    S.users=sn.docs.map(d=>({uid:d.id,...d.data()})).sort((a,b)=>String(a.nama||a.email||a.uid).localeCompare(String(b.nama||b.email||b.uid)));S.usersLoaded=true}
-  catch(e){S.usersErr='Gagal memuat daftar pengguna ('+(e&&e.code||'error')+')'}
-  S.usersLoading=false;if(S.view==='users')render()}
-function vUsers(){
-  if(ROLE!=='admin')return head('Pengguna','')+'<div class="card"><p>Halaman ini hanya untuk admin.</p></div>';
-  if(!S.usersLoaded&&!S.usersLoading&&!S.usersErr)loadUsers();
-  const list=S.users||[];
-  const tbl=S.usersErr?`<div class="banner" role="alert">${esc(S.usersErr)} <button class="btn sm" data-act="usersrefresh">Coba lagi</button></div>`
-   :!S.usersLoaded?'<div class="card"><p>Memuat daftar pengguna…</p></div>'
-   :`<div class="card tw"><table><thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th></th></tr></thead><tbody>${list.map(u=>{const me=!!(USER&&u.uid===USER.uid);
-     return `<tr><td>${esc(u.nama||'-')}${me?' <span class="pill p-info">Anda</span>':''}</td><td>${u.email?esc(u.email):`<span class="mono" style="font-size:11.5px" title="Akun lama tanpa email tersimpan">${esc(u.uid)}</span>`}</td>
-     <td><select data-act-change="userrole" data-v="${esc(u.uid)}"${me?' disabled title="Peran akun sendiri tidak bisa diubah"':''} aria-label="Peran ${esc(u.nama||u.email||u.uid)}">${opt(ROLE_LIST.map(r=>({v:r,l:ROLE_NAME[r]})),u.role)}</select></td>
-     <td style="white-space:nowrap;text-align:right">${u.email?`<button class="btn sm" data-act="userreset" data-v="${esc(u.uid)}">Reset sandi</button> `:''}${me?'':`<button class="btn sm del" data-act="userdel" data-v="${esc(u.uid)}">Cabut akses</button>`}</td></tr>`}).join('')||'<tr><td colspan="4" class="empty">Belum ada pengguna</td></tr>'}</tbody></table></div>`;
-  return head('Pengguna',`${S.usersLoaded?list.length+' akun yang bisa masuk ke aplikasi':'Kelola akun dan peran'}`,`<button class="btn" data-act="usersrefresh">Muat ulang</button><button class="btn pri" data-act="adduser">+ Tambah pengguna</button>`)+tbl
-   +`<div class="card" style="margin-top:14px"><h2>Arti peran</h2><ul style="margin:6px 0 0;padding-left:18px;color:var(--muted)">${ROLE_LIST.map(r=>`<li><b style="color:var(--ink)">${esc(ROLE_NAME[r])}</b>: ${esc(ROLE_DESC[r])}</li>`).join('')}</ul></div>`}
-function addUserForm(){
-  if(ROLE!=='admin')return;
-  openForm('Tambah pengguna',[{k:'nama',l:'Nama',req:1,full:1},{k:'email',l:'Email',t:'email',req:1,full:1},
-    {k:'pw',l:'Kata sandi awal (min. 6 karakter)',t:'password',req:1,full:1,hint:'Berikan ke pengguna. Ia bisa menggantinya lewat menu Ganti kata sandi.'},
-    {k:'role',l:'Peran',t:'select',opts:ROLE_LIST.map(r=>({v:r,l:ROLE_NAME[r]+' · '+ROLE_DESC[r]})),req:1,full:1}],{role:'viewer'},createUser)}
-async function createUser(o){
-  if(ROLE!=='admin'||!fdb)return;
-  const email=tr_(o.email).toLowerCase(),nama=tr_(o.nama),pw=o.pw,role=o.role;
-  if(!/^\S+@\S+\.\S+$/.test(email)){toast('Format email tidak valid');return}
-  if(pw.length<6){toast('Kata sandi minimal 6 karakter');return}
-  if(!ROLE_NAME[role]){toast('Pilih peran');return}
-  toast('Membuat akun…');
-  let uid='',baru=true,a2=null;
-  try{
-    /* akun dibuat lewat koneksi Firebase kedua supaya admin tidak ikut keluar */
-    let app2;try{app2=firebase.app('tambah')}catch(_){app2=firebase.initializeApp(window.FIREBASE_CONFIG,'tambah')}
-    a2=app2.auth();try{await a2.setPersistence(firebase.auth.Auth.Persistence.NONE)}catch(_){}
-    try{uid=(await a2.createUserWithEmailAndPassword(email,pw)).user.uid}
-    catch(e){
-      if(e&&e.code==='auth/email-already-in-use'){
-        /* email sudah punya akun login: kalau kata sandinya cocok, akun itu diberi peran */
-        try{uid=(await a2.signInWithEmailAndPassword(email,pw)).user.uid;baru=false}
-        catch(_){throw {code:'dipakai'}}}
-      else throw e}
-    await fdb.doc('users/'+uid).set({email,nama,role,dibuat:Date.now(),dibuatOleh:(USER&&USER.email)||''});
-    S.users=(S.users||[]).filter(x=>x.uid!==uid).concat([{uid,email,nama,role}]).sort((a,b)=>String(a.nama||a.email).localeCompare(String(b.nama||b.email)));S.usersLoaded=true;
-    toast(baru?`Pengguna ${nama} ditambahkan`:`Akun ${email} sudah ada, peran diberikan`)}
-  catch(e){const c=e&&e.code||'';
-    toast(c==='auth/invalid-email'?'Format email tidak valid':c==='auth/weak-password'?'Kata sandi terlalu lemah (min. 6 karakter)'
-      :c==='dipakai'?'Email ini sudah terdaftar dengan kata sandi lain. Pakai kata sandi akun itu, atau gunakan email lain'
-      :c==='auth/operation-not-allowed'?'Login Email/Password belum diaktifkan di Firebase Authentication'
-      :c==='permission-denied'?'Akun Anda tidak boleh menambah pengguna (cek firestore.rules)'
-      :'Gagal menambah pengguna ('+(c||'error')+')')}
-  finally{try{a2&&await a2.signOut()}catch(_){}}
-  if(S.view==='users')render()}
-async function setUserRole(uid,role){
-  if(ROLE!=='admin'||!ROLE_NAME[role])return;
-  if(USER&&uid===USER.uid){toast('Peran akun sendiri tidak bisa diubah');render();return}
-  try{await fdb.doc('users/'+uid).update({role});const u=(S.users||[]).find(x=>x.uid===uid);if(u)u.role=role;toast('Peran diubah menjadi '+ROLE_NAME[role])}
-  catch(e){toast('Gagal mengubah peran ('+(e&&e.code||'error')+')');S.usersLoaded=false}
-  render()}
-function userDel(uid){
-  const u=(S.users||[]).find(x=>x.uid===uid);if(!u||ROLE!=='admin')return;
-  if(USER&&uid===USER.uid){toast('Akses akun sendiri tidak bisa dicabut');return}
-  confirmBox(`Cabut akses ${u.nama||u.email||uid}? Akun login-nya tetap ada, tetapi tidak bisa masuk ke aplikasi sampai diberi peran lagi.`,async()=>{
-    try{await fdb.doc('users/'+uid).delete();S.users=(S.users||[]).filter(x=>x.uid!==uid);toast('Akses dicabut')}
-    catch(e){toast('Gagal mencabut akses ('+(e&&e.code||'error')+')')}render()},'Cabut akses','Cabut akses pengguna')}
-async function userReset(uid){
-  const u=(S.users||[]).find(x=>x.uid===uid);if(!u||!u.email)return;
-  try{await fauth.sendPasswordResetEmail(u.email);toast('Link reset kata sandi dikirim ke '+u.email)}
-  catch(e){toast('Gagal mengirim email reset ('+(e&&e.code||'error')+')')}}
 
 /* ---------- event ---------- */
 document.addEventListener('click',e=>{
@@ -1123,7 +974,6 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act,v=b.dataset.v;
   const A={
    mclose:closeAll,
-   adduser:addUserForm,userreset:()=>userReset(v),userdel:()=>userDel(v),usersrefresh:()=>{S.usersLoaded=false;S.usersErr='';render()},
    'mclose-bg':()=>{if(e.target===b)closeAll()},
    go:()=>{S.view=b.dataset.view;S.f=b.dataset.fk?{[b.dataset.fk]:b.dataset.fv}:{};render();window.scrollTo(0,0)},
    mv:()=>{S.f.mv=v;render()},dtitem:()=>detItem(v),dtdiv:()=>detDiv(v),
@@ -1134,7 +984,7 @@ document.addEventListener('click',e=>{
    exp:()=>{S.exp[v]=!S.exp[v];render()},foto:()=>openFoto(v),zoom:()=>zoomItem(v),zclose:closeZoom,
    zoomsrc:()=>{if(b.src)openZoom(b.src,S.foto?S.foto.nama:'')},fotosave:fotoSave,fotodel:fotoDel,
    addgr:()=>openGR(),editgr:()=>openGR(v),delgr:()=>delGR(v),
-   grline:()=>{const g=S.gr,p=[...g.lines].reverse().find(l=>tr_(l.kode))||g.lines[g.lines.length-1];const nb=blankL(p);if(!tr_(nb.pr)){const f=g.lines.find(l=>tr_(l.pr));if(f)nb.pr=f.pr}g.lines.push(nb);renderGR()},
+   grline:()=>{const g=S.gr,p=[...g.lines].reverse().find(l=>tr_(l.kode))||g.lines[g.lines.length-1];g.lines.push(blankL(p));renderGR()},
    grdel:()=>{const g=S.gr;g.lines.splice(+v,1);if(!g.lines.length)g.lines.push(blankL());renderGR()},
    grsave:grSave,grclose:closeAll,
    mksj:mkSJ,follow:()=>{const x=nonRows().find(z=>z.id===v);if(x)followBox([x])},
@@ -1143,7 +993,7 @@ document.addEventListener('click',e=>{
    addbppb:addBPPB,editbppb:()=>editBPPB(v),delbppb:()=>delBPPB(v),openprint:()=>{S.selBPPB=v;S.view='print';render()},
    additem:()=>addItem(v),delitem:()=>saveRows('det',rows('det').filter((_,i)=>i!==+v)),
    rel:()=>relDoc(v),appr:()=>apprDoc(v,b.dataset.r),notif:()=>{const o=bppbBy(v);if(o)notifyBox(o)},
-   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
+   logout:()=>fauth&&fauth.signOut(),pw:()=>openPw(),renamekode:()=>openRename(v),saverefs:()=>{const mt=(document.getElementById('rf_mt')||{}).value,gi=(document.getElementById('rf_gi')||{}).value;saveRefs(v,{mt:tr_(mt),gi:tr_(gi)});toast('Nomor MT & GI disimpan')},savegi:()=>{const el=document.getElementById('gi_'+v),g=tr_(el&&el.value);if(!g){toast('Isi nomor GI dulu');return}saveRefs(v,{gi:g});toast('GI '+g+' disimpan')},dlbppb:()=>download('SJK '+S.selBPPB),
    madd:()=>mAdd(b.dataset.k),
    mdel:()=>{const k=b.dataset.k,m=normM();m[k].splice(+v,1);save('master',m)},
    adddiv:()=>{const n=document.getElementById('dv_n').value.trim();if(!n)return;const m=normM();if(m.divisi.some(d=>lc(d.nama)===lc(n))){toast('Divisi sudah ada');return}
@@ -1174,15 +1024,13 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,k=t.dataset&&t.dataset.bind;
   if(t.id==='foto_in'){fotoPick(t.files&&t.files[0]);return}
-  if(t.id==='so_in'){const f=t.files&&t.files[0];t.value='';if(f)soImport(f);return}
   if(S.modal&&S.modal.hooks&&S.modal.hooks.onField&&t.name)S.modal.hooks.onField(t.name,t.value);
-  if(S.gr&&t.dataset&&t.dataset.gl){const [i,f]=t.dataset.gl.split('.');S.gr.lines[+i][f]=t.value;if(f==='kode')grPick(+i);if(f==='pr'){grPr(+i);grPrAll(+i)}return}
+  if(S.gr&&t.dataset&&t.dataset.gl){const [i,f]=t.dataset.gl.split('.');S.gr.lines[+i][f]=t.value;if(f==='kode')grPick(+i);if(f==='pr')grPr(+i);return}
   if(t.dataset&&t.dataset.ck!==undefined){S.sel[t.dataset.ck]=t.checked;render();return}
   if(t.dataset&&t.dataset.ckall!==undefined){nonRows().filter(x=>!x.taken&&(fv('st','belum')!=='sudah')&&(!fv('dv')||x.divisi===fv('dv'))&&x.hari>=+fv('age','0')&&(!fv('q')||lc([x.do,x.kode,x.nama,x.po,x.divisi,x.pr].join(' ')).includes(lc(fv('q'))))).forEach(x=>{S.sel[x.id]=t.checked});render();return}
   if(k){if(t.type==='search')return;if(k==='selBPPB')S[k]=t.value;else S.f[k]=t.value;render();return}
   const a=t.dataset&&t.dataset.actChange;if(!a)return;const v=t.dataset.v;
   if(a==='paper'){S.paperSel=t.value;try{localStorage.setItem('paper',t.value)}catch(_){}render()}
-  if(a==='userrole'){setUserRole(v,t.value);return}
   if(a==='cfg')save('cfg',{...C(),[v]:t.value.trim()});
   if(a==='grrow'){saveRows('income',rows('income').map(x=>x.id===v?{...x,gr:t.value.trim()}:x));toast(t.value.trim()?'GR tersimpan':'GR dikosongkan');return}
   if(a==='grdo'){const g=t.value.trim();if(!g)return;saveRows('income',rows('income').map(x=>String(x.do||'')===v&&!x.gr?{...x,gr:g}:x));toast('GR diisi untuk baris yang belum punya GR');return}
@@ -1196,27 +1044,23 @@ document.addEventListener('change',e=>{
 
 /* ---------- mulai ---------- */
 render();
-(async function(){
+(function(){
   const cfg=window.FIREBASE_CONFIG;
   if(!window.firebase){AUTH='noconfig';render();return}
   if(!cfg||!cfg.apiKey||/^ISI_/.test(cfg.apiKey)){AUTH='noconfig';render();return}
   firebase.initializeApp(cfg);fdb=firebase.firestore();fauth=firebase.auth();
-  if(FORCE_LOGIN_ON_REFRESH){try{await fauth.setPersistence(firebase.auth.Auth.Persistence.NONE)}catch(_){}}
-  let firstAuth=true;
   fauth.onAuthStateChanged(async u=>{
     unsubs.forEach(f=>f());unsubs=[];Object.keys(ready).forEach(k=>delete ready[k]);
-    /* sesi lama yang masih tersimpan di browser dibuang: login ulang setiap refresh */
-    if(firstAuth){firstAuth=false;if(FORCE_LOGIN_ON_REFRESH&&u){try{await fauth.signOut()}catch(_){}return}}
-    if(!u){USER=null;ROLE=null;canWrite=false;AUTH='out';welcomeHide();render();return}
-    USER=u;let prof=null;
-    try{const d=await fdb.doc('users/'+u.uid).get();prof=d.exists?d.data():null;ROLE=prof?prof.role:null}catch(_){ROLE=null}
-    if(!ROLE){AUTH='pending';welcomeHide();render();return}
-    canWrite=!!(ROLE_PERM[ROLE]&&ROLE_PERM[ROLE].length);AUTH='ok';welcomeUser(dispName(prof,u),ROLE);render();
-    const timer=setTimeout(()=>{loadNote='Data belum bisa dijangkau. Layar ini mungkin belum terbaru.';welcomeDone();render()},10000);
+    if(!u){USER=null;ROLE=null;canWrite=false;AUTH='out';render();return}
+    USER=u;
+    try{const d=await fdb.doc('users/'+u.uid).get();ROLE=d.exists?d.data().role:null}catch(_){ROLE=null}
+    if(!ROLE){AUTH='pending';render();return}
+    canWrite=!!(ROLE_PERM[ROLE]&&ROLE_PERM[ROLE].length);AUTH='ok';render();
+    const timer=setTimeout(()=>{loadNote='Data belum bisa dijangkau. Layar ini mungkin belum terbaru.';render()},10000);
     NAMES.forEach(n=>unsubs.push(fdb.doc('tbl/'+n).onSnapshot(sn=>{
       T[n]=sn.exists?sn.data():(n==='master'?undefined:n==='cfg'?{}:{rows:[]});ready[n]=true;
-      if(NAMES.every(x=>ready[x])){clearTimeout(timer);welcomeDone()}render()},
-      er=>{ready[n]=true;loadNote='Gagal memuat data ('+(er.code||'error')+')';if(NAMES.every(x=>ready[x])){clearTimeout(timer);welcomeDone()}render()})));
+      if(NAMES.every(x=>ready[x]))clearTimeout(timer);render()},
+      er=>{ready[n]=true;loadNote='Gagal memuat data ('+(er.code||'error')+')';render()})));
   });
 })();
 })();
